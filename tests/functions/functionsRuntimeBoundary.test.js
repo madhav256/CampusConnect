@@ -486,7 +486,9 @@ describe("Milestone 24.3: Firebase Functions Runtime Boundary & Endpoint Discove
       const slot = (await db.collection("eventWaitlistSlots").doc(`${eventId}_1`).get()).data();
       expect(slot.status).toBe("offered");
 
-      const outboxSnap = await db.collection("eventWaitlistOutbox").doc(`${eventId}_1`).get();
+      const outboxDoc = await db.collection("eventWaitlistOutbox").doc(`${eventId}_1_a1`).get();
+      const legacyOutboxDoc = await db.collection("eventWaitlistOutbox").doc(`${eventId}_1`).get();
+      const outboxSnap = outboxDoc.exists ? outboxDoc : legacyOutboxDoc;
       expect(outboxSnap.exists).toBe(true);
       expect(outboxSnap.data().recipientId).toBe(uid1);
     });
@@ -513,6 +515,7 @@ describe("Milestone 24.3: Firebase Functions Runtime Boundary & Endpoint Discove
         id: eventId,
         title: "Offer Trigger Event",
         campusId: APEX_CAMPUS_ID,
+        status: "published",
       });
 
       await db.collection("eventWaitlistSlots").doc(`${eventId}_1`).set({

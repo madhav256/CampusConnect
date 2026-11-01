@@ -698,12 +698,143 @@ describe("Milestone 21 — Unit 21.4: RSVP Detail Interaction UI", () => {
       expect(getTextContent(reason)).toBe("Registration closed — event has been cancelled");
     });
 
-    it("allows cancellation when event has been cancelled and student is already going", () => {
-      const cancelledEvent = { ...sampleEvent, status: EVENT_STATUSES.CANCELLED };
+    // M25.2 Phase E: Strict cancellation attestation verification for attendee withdrawal
+    it("disables withdrawal button when event is cancelled, student is going, but delivery ledger is unavailable", () => {
+      const cancelledEvent = {
+        ...sampleEvent,
+        status: EVENT_STATUSES.CANCELLED,
+        cancellationCycleId: "cycle-valid-123",
+      };
       const { result } = renderComponent(EventRsvpButton, {
         eventId: "evt-ai-summit",
         event: cancelledEvent,
         isGoing: true,
+        deliveryLedger: null,
+      });
+      const button = findByTestId(result.current, "event-rsvp-button");
+      expect(button.props.disabled).toBe(true);
+
+      const reason = findByTestId(result.current, "rsvp-disabled-reason");
+      expect(getTextContent(reason)).toBe(
+        "Cancellation notifications in progress — withdrawal available once delivery completes"
+      );
+    });
+
+    it("disables withdrawal button when event is cancelled, student is going, but delivery ledger is loading", () => {
+      const cancelledEvent = {
+        ...sampleEvent,
+        status: EVENT_STATUSES.CANCELLED,
+        cancellationCycleId: "cycle-valid-123",
+      };
+      const fullyAttestedLedger = {
+        status: "completed",
+        cycleId: "cycle-valid-123",
+        cohortAttestedCycleId: "cycle-valid-123",
+        cohortProofDigest: "proof-digest-hash-abc",
+        lastChunkChainHash: "proof-digest-hash-abc",
+        attestedRecipientCount: 10,
+        processedCount: 10,
+        completedAt: "2026-01-01T12:00:00.000Z",
+        cohortAttestedAt: "2026-01-01T12:00:00.000Z",
+      };
+      const { result } = renderComponent(EventRsvpButton, {
+        eventId: "evt-ai-summit",
+        event: cancelledEvent,
+        isGoing: true,
+        deliveryLedger: fullyAttestedLedger,
+        isLedgerLoading: true,
+      });
+      const button = findByTestId(result.current, "event-rsvp-button");
+      expect(button.props.disabled).toBe(true);
+
+      const reason = findByTestId(result.current, "rsvp-disabled-reason");
+      expect(getTextContent(reason)).toBe(
+        "Cancellation notifications in progress — withdrawal available once delivery completes"
+      );
+    });
+
+    it("disables withdrawal button when event is cancelled, student is going, and status is completed but attestation fields are incomplete", () => {
+      const cancelledEvent = {
+        ...sampleEvent,
+        status: EVENT_STATUSES.CANCELLED,
+        cancellationCycleId: "cycle-valid-123",
+      };
+      const incompleteLedger = {
+        status: "completed",
+        cycleId: "cycle-valid-123",
+        cohortAttestedCycleId: "cycle-valid-123",
+        processedCount: 10,
+        completedAt: "2026-01-01T12:00:00.000Z",
+      };
+      const { result } = renderComponent(EventRsvpButton, {
+        eventId: "evt-ai-summit",
+        event: cancelledEvent,
+        isGoing: true,
+        deliveryLedger: incompleteLedger,
+      });
+      const button = findByTestId(result.current, "event-rsvp-button");
+      expect(button.props.disabled).toBe(true);
+
+      const reason = findByTestId(result.current, "rsvp-disabled-reason");
+      expect(getTextContent(reason)).toBe(
+        "Cancellation notifications in progress — withdrawal available once delivery completes"
+      );
+    });
+
+    it("disables withdrawal button when event is cancelled, student is going, but attestation is for an obsolete cancellation cycle", () => {
+      const cancelledEvent = {
+        ...sampleEvent,
+        status: EVENT_STATUSES.CANCELLED,
+        cancellationCycleId: "cycle-new-456",
+      };
+      const obsoleteCycleLedger = {
+        status: "completed",
+        cycleId: "cycle-old-123",
+        cohortAttestedCycleId: "cycle-old-123",
+        cohortProofDigest: "proof-digest-hash-abc",
+        lastChunkChainHash: "proof-digest-hash-abc",
+        attestedRecipientCount: 10,
+        processedCount: 10,
+        completedAt: "2026-01-01T12:00:00.000Z",
+        cohortAttestedAt: "2026-01-01T12:00:00.000Z",
+      };
+      const { result } = renderComponent(EventRsvpButton, {
+        eventId: "evt-ai-summit",
+        event: cancelledEvent,
+        isGoing: true,
+        deliveryLedger: obsoleteCycleLedger,
+      });
+      const button = findByTestId(result.current, "event-rsvp-button");
+      expect(button.props.disabled).toBe(true);
+
+      const reason = findByTestId(result.current, "rsvp-disabled-reason");
+      expect(getTextContent(reason)).toBe(
+        "Cancellation notifications in progress — withdrawal available once delivery completes"
+      );
+    });
+
+    it("permits withdrawal when event is cancelled, student is going, and delivery completion is fully server-attested", () => {
+      const cancelledEvent = {
+        ...sampleEvent,
+        status: EVENT_STATUSES.CANCELLED,
+        cancellationCycleId: "cycle-valid-123",
+      };
+      const fullyAttestedLedger = {
+        status: "completed",
+        cycleId: "cycle-valid-123",
+        cohortAttestedCycleId: "cycle-valid-123",
+        cohortProofDigest: "proof-digest-hash-abc",
+        lastChunkChainHash: "proof-digest-hash-abc",
+        attestedRecipientCount: 10,
+        processedCount: 10,
+        completedAt: "2026-01-01T12:00:00.000Z",
+        cohortAttestedAt: "2026-01-01T12:00:00.000Z",
+      };
+      const { result } = renderComponent(EventRsvpButton, {
+        eventId: "evt-ai-summit",
+        event: cancelledEvent,
+        isGoing: true,
+        deliveryLedger: fullyAttestedLedger,
       });
       const button = findByTestId(result.current, "event-rsvp-button");
       expect(button.props.disabled).toBe(false);

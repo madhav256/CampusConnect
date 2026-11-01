@@ -132,6 +132,7 @@ export default function EventDetail() {
     canEdit,
     canCancel,
     canRepublish,
+    isRepublishGated,
     canDelete,
     isMutating,
     mutationError,
@@ -390,10 +391,11 @@ export default function EventDetail() {
           )}
 
           {/* Seat Claim Banner for Promoted Waitlist Candidates */}
-          {isCapped && waitlist.isOffered && (
+          {isCapped && event?.status !== "cancelled" && waitlist.isOffered && (
             <SeatClaimBanner
               eventId={eventId}
               userId={currentUser?.uid || null}
+              event={event}
               slot={waitlist.slot}
               isOffered={waitlist.isOffered}
               timeRemainingMs={waitlist.timeRemainingMs}
@@ -403,7 +405,7 @@ export default function EventDetail() {
           )}
 
           {/* Management Toolbar for Authorized Leaders */}
-          {event && (canEdit || canCancel || canRepublish || canDelete) && (
+          {event && (canEdit || canCancel || canRepublish || isRepublishGated || canDelete) && (
             <EventManagementToolbar
               data-testid="event-management-toolbar"
               event={event}
@@ -414,6 +416,7 @@ export default function EventDetail() {
               canEdit={canEdit}
               canCancel={canCancel}
               canRepublish={canRepublish}
+              isRepublishGated={isRepublishGated}
               canDelete={canDelete}
               isMutating={isMutating}
               mutationError={mutationError}
@@ -553,6 +556,8 @@ export default function EventDetail() {
                   event={event}
                   availability={availability}
                   coordinator={coordinator}
+                  deliveryLedger={deliveryLedger}
+                  isLedgerLoading={isDelivering}
                   metrics={capacityMetrics}
                   isOnWaitlist={waitlist.isOnWaitlist}
                   isOffered={waitlist.isOffered}
@@ -699,6 +704,8 @@ export default function EventDetail() {
               event={event}
               availability={availability}
               coordinator={coordinator}
+              deliveryLedger={deliveryLedger}
+              isLedgerLoading={isDelivering}
               metrics={capacityMetrics}
               isOnWaitlist={waitlist.isOnWaitlist}
               isOffered={waitlist.isOffered}

@@ -27,6 +27,7 @@ export default function EventManagementToolbar({
   canEdit = false,
   canCancel = false,
   canRepublish = false,
+  isRepublishGated = false,
   canDelete = false,
   isMutating = false,
   mutationError = null,
@@ -37,7 +38,7 @@ export default function EventManagementToolbar({
   onOpenDelete = () => {},
 }) {
   // Safe fail-closed visibility check
-  const hasActions = canEdit || canCancel || canRepublish || canDelete;
+  const hasActions = canEdit || canCancel || canRepublish || isRepublishGated || canDelete;
   if (!event || !event.communityId || !hasActions) {
     return null;
   }
@@ -152,15 +153,20 @@ export default function EventManagementToolbar({
             </Button>
           )}
 
-          {canRepublish && (
+          {(canRepublish || isRepublishGated) && (
             <Button
               type="button"
               variant="primary"
               size="sm"
-              disabled={isMutating}
+              disabled={isMutating || isRepublishGated}
               onClick={onOpenRepublish}
               data-testid="manage-republish-btn"
               className="gap-1.5"
+              title={
+                isRepublishGated
+                  ? "Cancellation reconciliation or delivery is currently in progress."
+                  : "Republish Event"
+              }
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Republish Event</span>

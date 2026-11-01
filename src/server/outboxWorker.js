@@ -51,57 +51,155 @@ async function deliverSingleRecord(outboxRef, firestore, nowMillis, leaseDuratio
       slotRef.get(),
     ]);
 
-    // Preference Check: users/{userId}.notificationPreferences.eventWaitlistOffers
+    // Preference Check: users/{userId}.notificationPreferences
     if (userSnap.exists) {
       const userData = userSnap.data();
       const prefs = userData?.notificationPreferences;
-      if (prefs && prefs.eventWaitlistOffers === false) {
-        await outboxRef.update({
-          status: "skipped_preference_disabled",
-          lockedUntil: null,
-          updatedAt: FieldValue.serverTimestamp(),
-        });
-        return { status: "skipped_preference_disabled" };
+      if (record.type === "event_waitlist_offer_suspended") {
+        if (prefs && prefs.eventCancellations === false) {
+          await outboxRef.update({
+            status: "skipped_preference_disabled",
+            lockedUntil: null,
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+          return { status: "skipped_preference_disabled" };
+        }
+      } else {
+        if (prefs && prefs.eventWaitlistOffers === false) {
+          await outboxRef.update({
+            status: "skipped_preference_disabled",
+            lockedUntil: null,
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+          return { status: "skipped_preference_disabled" };
+        }
       }
     }
 
-    // Stale Offer Check: slot must still be 'offered' and not expired
+    // Stale Offer Check: slot must still be 'offered' and not expired; event must be 'published' (L-08)
     const offerExpiresMillis = record.offerExpiresAt?.toMillis
       ? record.offerExpiresAt.toMillis()
       : (record.offerExpiresAt?.seconds ? record.offerExpiresAt.seconds * 1000 : 0);
     const slotStatus = slotSnap.exists ? slotSnap.data().status : null;
+    const eventData = eventSnap.exists ? eventSnap.data() : null;
+    const isOfferType = record.type === "event_waitlist_offer" || !record.type;
+    const isSuspendedType = record.type === "event_waitlist_offer_suspended";
+    const offerAttempt = Number.isInteger(record.offerAttempt) ? record.offerAttempt : null;
 
-    if (slotStatus !== "offered" || (offerExpiresMillis && nowMillis >= offerExpiresMillis)) {
-      await outboxRef.update({
-        status: "abandoned_stale",
-        lockedUntil: null,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-      return { status: "abandoned_stale" };
+    if (isOfferType) {
+      const slotData = slotSnap.exists ? slotSnap.data() : null;
+      const slotAttempt = slotData && Number.isInteger(slotData.offerAttempt) ? slotData.offerAttempt : null;
+      const isOfferAttemptMismatch = offerAttempt !== null && slotAttempt !== null && offerAttempt !== slotAttempt;
+      const isEventNotPublished = eventData ? eventData.status !== "published" : false;
+
+      if (
+        isEventNotPublished ||
+        slotStatus !== "offered" ||
+        (offerExpiresMillis && nowMillis >= offerExpiresMillis) ||
+        isOfferAttemptMismatch
+      ) {
+        await outboxRef.update({
+          status: "abandoned_stale",
+          lockedUntil: null,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        return { status: "abandoned_stale" };
+      }
     }
 
     // Phase 3: Retry-Safe Deterministic Notification Delivery
-    const notifId = `offer_${eventId}_${candidateSequence}`;
+    const notifId = isSuspendedType
+      ? `offer_suspended_${eventId}_${candidateSequence}_${record.cycleId}`
+      : (offerAttempt !== null
+          ? `offer_${eventId}_${candidateSequence}_a${offerAttempt}`
+          : `offer_${eventId}_${candidateSequence}`);
     const notifRef = firestore.collection("users").doc(recipientId).collection("notifications").doc(notifId);
 
     const eventTitle = eventSnap.exists ? eventSnap.data().title || "Campus Event" : "Campus Event";
+    const domainCreatedAt = record.createdAt || FieldValue.serverTimestamp();
 
-    await firestore.runTransaction(async (transaction) => {
-      const notifSnap = await transaction.get(notifRef);
+    const deliveryResult = await firestore.runTransaction(async (transaction) => {
+      const [liveEventSnap, liveSlotSnap, notifSnap] = await Promise.all([
+        transaction.get(eventRef),
+        transaction.get(slotRef),
+        transaction.get(notifRef),
+      ]);
+
+      const liveEvent = liveEventSnap.exists ? liveEventSnap.data() : null;
+      const liveSlot = liveSlotSnap.exists ? liveSlotSnap.data() : null;
+
+      // L-08: In-transaction re-validation of event and slot
+      if (isOfferType) {
+        const liveSlotAttempt = liveSlot && Number.isInteger(liveSlot.offerAttempt) ? liveSlot.offerAttempt : null;
+        const isAttemptMismatch = offerAttempt !== null && liveSlotAttempt !== null && offerAttempt !== liveSlotAttempt;
+        const isLiveEventNotPublished = liveEvent ? liveEvent.status !== "published" : false;
+
+        if (
+          isLiveEventNotPublished ||
+          !liveSlot ||
+          liveSlot.status !== "offered" ||
+          isAttemptMismatch
+        ) {
+          transaction.update(outboxRef, {
+            status: "abandoned_stale",
+            lockedUntil: null,
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+          return { status: "abandoned_stale" };
+        }
+      }
+
       if (!notifSnap.exists) {
-        transaction.set(notifRef, {
-          id: notifId,
-          recipientId,
-          actorId: "system",
-          actorName: "CampusConnect Queue",
-          actorAvatar: null,
-          type: "event_waitlist_offer",
-          referenceId: eventId,
-          referenceTitle: eventTitle,
-          slotSequence: candidateSequence,
-          isRead: false,
-          createdAt: FieldValue.serverTimestamp(),
-        });
+        if (isSuspendedType) {
+          const isPostKickoff = record.mode === "post_kickoff";
+          const title = isPostKickoff ? "Waitlist Seat Offer Terminated" : "Waitlist Seat Offer Suspended";
+          const message = isPostKickoff
+            ? `"${eventTitle}" was cancelled after kickoff. Your seat offer has ended and no further offers will be issued.`
+            : `"${eventTitle}" was cancelled. Your seat offer was suspended and your waitlist position and priority will be preserved if the event is republished.`;
+
+          transaction.set(notifRef, {
+            id: notifId,
+            recipientId,
+            actorId: "system",
+            actorName: "CampusConnect Queue",
+            actorAvatar: null,
+            type: "event_waitlist_offer_suspended",
+            title,
+            message,
+            body: message,
+            referenceId: eventId,
+            referenceTitle: eventTitle,
+            slotSequence: candidateSequence,
+            offerAttempt: offerAttempt ?? 0,
+            cycleId: record.cycleId,
+            mode: record.mode || (isPostKickoff ? "post_kickoff" : "requeue"),
+            causalOrder: {
+              offerAttempt: offerAttempt ?? 0,
+              stageOrder: 1,
+            },
+            isRead: false,
+            createdAt: domainCreatedAt,
+          });
+        } else {
+          transaction.set(notifRef, {
+            id: notifId,
+            recipientId,
+            actorId: "system",
+            actorName: "CampusConnect Queue",
+            actorAvatar: null,
+            type: "event_waitlist_offer",
+            referenceId: eventId,
+            referenceTitle: eventTitle,
+            slotSequence: candidateSequence,
+            offerAttempt: offerAttempt ?? 0,
+            causalOrder: {
+              offerAttempt: offerAttempt ?? 0,
+              stageOrder: 2,
+            },
+            isRead: false,
+            createdAt: domainCreatedAt,
+          });
+        }
       }
       // If notification already exists: Do NOT overwrite isRead or createdAt!
 
@@ -111,9 +209,11 @@ async function deliverSingleRecord(outboxRef, firestore, nowMillis, leaseDuratio
         lockedUntil: null,
         updatedAt: FieldValue.serverTimestamp(),
       });
+
+      return { status: "delivered", notificationId: notifId };
     });
 
-    return { status: "delivered", notificationId: notifId };
+    return deliveryResult;
   } catch (err) {
     const currentRetries = record.retryCount || 1;
     if (currentRetries >= 3) {
@@ -226,3 +326,5 @@ export async function deliverWaitlistOfferNotification(params = {}, db) {
     results,
   };
 }
+
+export const processOutboxBatch = deliverWaitlistOfferNotification;

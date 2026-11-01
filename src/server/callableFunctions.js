@@ -154,16 +154,60 @@ export async function cancelRsvpWithPromotion(data, context, db) {
       throw new HttpsError("ABORTED", "Registration temporarily locked for migration");
     }
 
-    const nowMillis = Date.now();
-    const eventStartMillis = event.startAt?.toMillis ? event.startAt.toMillis() : (event.startAt?.seconds ? event.startAt.seconds * 1000 : 0);
-    if (eventStartMillis && nowMillis >= eventStartMillis) {
-      throw new HttpsError("FAILED_PRECONDITION", "Event has already kicked off");
+    if (event.status !== "cancelled") {
+      const nowMillis = Date.now();
+      const eventStartMillis = event.startAt?.toMillis ? event.startAt.toMillis() : (event.startAt?.seconds ? event.startAt.seconds * 1000 : 0);
+      if (eventStartMillis && nowMillis >= eventStartMillis) {
+        throw new HttpsError("FAILED_PRECONDITION", "Event has already kicked off");
+      }
     }
 
     // Terminal Idempotency: If RSVP does not exist, return idempotent success
     if (!rsvpSnap.exists) {
       return { success: true, message: "RSVP already cancelled", idempotent: true, promoted: false, promotedSlotSequence: null };
     }
+
+    // L-03: Approach A recipient-preservation lock on cancelled events
+    if (event.status === "cancelled") {
+      const deliveryRef = firestore.collection("eventNotificationDeliveries").doc(eventId);
+      const deliverySnap = await transaction.get(deliveryRef);
+      const delivery = deliverySnap.exists ? deliverySnap.data() : null;
+
+      const isCapped = Boolean(capSnap.exists || (event.capacity != null));
+      const isDeliveryCompleted =
+        deliverySnap.exists &&
+        delivery.status === "completed" &&
+        Number.isInteger(delivery.processedCount) &&
+        delivery.processedCount >= 0 &&
+        (!isCapped || (
+          event.cancellationCycleId &&
+          delivery.cycleId === event.cancellationCycleId &&
+          delivery.cohortAttestedCycleId === event.cancellationCycleId &&
+          delivery.processedCount === delivery.attestedRecipientCount &&
+          delivery.lastChunkChainHash === delivery.cohortProofDigest &&
+          delivery.completedAt != null &&
+          delivery.cohortAttestedAt != null
+        ));
+
+      if (isCapped ? !isDeliveryCompleted : (deliverySnap.exists && delivery.status !== "completed")) {
+        throw new HttpsError(
+          "FAILED_PRECONDITION",
+          "Cannot withdraw RSVP while event cancellation notifications are still being delivered."
+        );
+      }
+
+      transaction.delete(rsvpRef);
+      if (capSnap.exists) {
+        transaction.update(coordinatorRef, {
+          confirmedCount: FieldValue.increment(-1),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+      return { success: true, promoted: false, promotedSlotSequence: null };
+    }
+
+    const nowMillis = Date.now();
+    const eventStartMillis = event.startAt?.toMillis ? event.startAt.toMillis() : (event.startAt?.seconds ? event.startAt.seconds * 1000 : 0);
 
     if (!capSnap.exists) {
       // Uncapped event withdrawal
@@ -204,31 +248,33 @@ export async function cancelRsvpWithPromotion(data, context, db) {
         updatedAt: FieldValue.serverTimestamp(),
       });
 
+      const candidateSlot = outcome.candidateSlot;
+      const nextAttempt = (Number.isInteger(candidateSlot?.offerAttempt) ? candidateSlot.offerAttempt : 0) + 1;
+
       const slotRef = firestore.collection("eventWaitlistSlots").doc(`${eventId}_${candidateSeq}`);
       transaction.update(slotRef, {
         status: "offered",
         offeredAt: FieldValue.serverTimestamp(),
         offerExpiresAt,
-        updatedAt: FieldValue.serverTimestamp(),
+        offerAttempt: nextAttempt,
       });
 
       const memberRef = firestore.collection("eventWaitlistMembers").doc(`${eventId}_${candidateUserId}`);
       transaction.update(memberRef, {
         status: "offered",
-        offeredAt: FieldValue.serverTimestamp(),
-        offerExpiresAt,
         updatedAt: FieldValue.serverTimestamp(),
       });
 
-      const outboxRef = firestore.collection("eventWaitlistOutbox").doc(`${eventId}_${candidateSeq}`);
+      const outboxRef = firestore.collection("eventWaitlistOutbox").doc(`${eventId}_${candidateSeq}_a${nextAttempt}`);
       transaction.set(outboxRef, {
-        id: `outbox_${eventId}_${candidateSeq}`,
+        id: `outbox_${eventId}_${candidateSeq}_a${nextAttempt}`,
         eventId,
         candidateSequence: candidateSeq,
         recipientId: candidateUserId,
         type: "event_waitlist_offer",
         status: "pending",
         offerExpiresAt,
+        offerAttempt: nextAttempt,
         lockedUntil: null,
         deliveredAt: null,
         retryCount: 0,
@@ -265,6 +311,7 @@ export async function cancelRsvpWithPromotion(data, context, db) {
         {
           id: `continuation_${eventId}`,
           eventId,
+          campusId: event.campusId,
           continuationType: "promotion",
           reason: "promotion_scan_limit",
           intermediateHeadSequence: outcome.intermediateHeadSequence,
@@ -347,6 +394,10 @@ export async function claimWaitlistOffer(data, context, db) {
       throw new HttpsError("ABORTED", "Registration migration locked");
     }
 
+    if (event.status === "cancelled") {
+      throw new HttpsError("FAILED_PRECONDITION", "Cannot claim seat offer: event is cancelled.");
+    }
+
     const nowMillis = Date.now();
     const eventStartMillis = event.startAt?.toMillis ? event.startAt.toMillis() : (event.startAt?.seconds ? event.startAt.seconds * 1000 : 0);
     if (eventStartMillis && nowMillis >= eventStartMillis) {
@@ -402,8 +453,7 @@ export async function claimWaitlistOffer(data, context, db) {
 
     transaction.update(slotRef, {
       status: "claimed",
-      claimedAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
+      resolvedAt: FieldValue.serverTimestamp(),
     });
 
     transaction.delete(memberRef);
@@ -411,6 +461,8 @@ export async function claimWaitlistOffer(data, context, db) {
     if (outcome && outcome.outcome === "candidateFound") {
       const candidateSeq = outcome.candidateSequence;
       const candidateUserId = outcome.candidateSlot.userId;
+      const candidateSlot = outcome.candidateSlot;
+      const nextAttempt = (Number.isInteger(candidateSlot?.offerAttempt) ? candidateSlot.offerAttempt : 0) + 1;
 
       const offerDurationMs = 24 * 60 * 60 * 1000;
       const offerDeadlineMillis = Math.min(nowMillis + offerDurationMs, eventStartMillis || (nowMillis + offerDurationMs));
@@ -420,13 +472,11 @@ export async function claimWaitlistOffer(data, context, db) {
         status: "offered",
         offeredAt: FieldValue.serverTimestamp(),
         offerExpiresAt: nextOfferExpiresAt,
-        updatedAt: FieldValue.serverTimestamp(),
+        offerAttempt: nextAttempt,
       });
 
       transaction.update(firestore.collection("eventWaitlistMembers").doc(`${eventId}_${candidateUserId}`), {
         status: "offered",
-        offeredAt: FieldValue.serverTimestamp(),
-        offerExpiresAt: nextOfferExpiresAt,
         updatedAt: FieldValue.serverTimestamp(),
       });
 
@@ -438,14 +488,15 @@ export async function claimWaitlistOffer(data, context, db) {
         updatedAt: FieldValue.serverTimestamp(),
       });
 
-      transaction.set(firestore.collection("eventWaitlistOutbox").doc(`${eventId}_${candidateSeq}`), {
-        id: `outbox_${eventId}_${candidateSeq}`,
+      transaction.set(firestore.collection("eventWaitlistOutbox").doc(`${eventId}_${candidateSeq}_a${nextAttempt}`), {
+        id: `outbox_${eventId}_${candidateSeq}_a${nextAttempt}`,
         eventId,
         candidateSequence: candidateSeq,
         recipientId: candidateUserId,
         type: "event_waitlist_offer",
         status: "pending",
         offerExpiresAt: nextOfferExpiresAt,
+        offerAttempt: nextAttempt,
         lockedUntil: null,
         deliveredAt: null,
         retryCount: 0,
@@ -470,6 +521,7 @@ export async function claimWaitlistOffer(data, context, db) {
         {
           id: `continuation_${eventId}`,
           eventId,
+          campusId: event.campusId,
           continuationType: "promotion",
           reason: "promotion_scan_limit",
           intermediateHeadSequence: outcome.intermediateHeadSequence,
@@ -556,6 +608,10 @@ export async function declineWaitlistOffer(data, context, db) {
       throw new HttpsError("ABORTED", "Registration temporarily locked for migration");
     }
 
+    if (event.status === "cancelled") {
+      throw new HttpsError("FAILED_PRECONDITION", "Cannot decline seat offer: event is cancelled.");
+    }
+
     const nowMillis = Date.now();
     const eventStartMillis = event.startAt?.toMillis ? event.startAt.toMillis() : (event.startAt?.seconds ? event.startAt.seconds * 1000 : 0);
     if (eventStartMillis && nowMillis >= eventStartMillis) {
@@ -597,14 +653,15 @@ export async function declineWaitlistOffer(data, context, db) {
     // Base decline writes
     transaction.update(slotRef, {
       status: "declined",
-      declinedAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
+      resolvedAt: FieldValue.serverTimestamp(),
     });
     transaction.delete(memberRef);
 
     if (outcome && outcome.outcome === "candidateFound") {
       const candidateSeq = outcome.candidateSequence;
       const candidateUserId = outcome.candidateSlot.userId;
+      const candidateSlot = outcome.candidateSlot;
+      const nextAttempt = (Number.isInteger(candidateSlot?.offerAttempt) ? candidateSlot.offerAttempt : 0) + 1;
 
       const offerDurationMs = 24 * 60 * 60 * 1000;
       const offerDeadlineMillis = Math.min(nowMillis + offerDurationMs, eventStartMillis || (nowMillis + offerDurationMs));
@@ -614,13 +671,11 @@ export async function declineWaitlistOffer(data, context, db) {
         status: "offered",
         offeredAt: FieldValue.serverTimestamp(),
         offerExpiresAt,
-        updatedAt: FieldValue.serverTimestamp(),
+        offerAttempt: nextAttempt,
       });
 
       transaction.update(firestore.collection("eventWaitlistMembers").doc(`${eventId}_${candidateUserId}`), {
         status: "offered",
-        offeredAt: FieldValue.serverTimestamp(),
-        offerExpiresAt,
         updatedAt: FieldValue.serverTimestamp(),
       });
 
@@ -630,14 +685,15 @@ export async function declineWaitlistOffer(data, context, db) {
         updatedAt: FieldValue.serverTimestamp(),
       });
 
-      transaction.set(firestore.collection("eventWaitlistOutbox").doc(`${eventId}_${candidateSeq}`), {
-        id: `outbox_${eventId}_${candidateSeq}`,
+      transaction.set(firestore.collection("eventWaitlistOutbox").doc(`${eventId}_${candidateSeq}_a${nextAttempt}`), {
+        id: `outbox_${eventId}_${candidateSeq}_a${nextAttempt}`,
         eventId,
         candidateSequence: candidateSeq,
         recipientId: candidateUserId,
         type: "event_waitlist_offer",
         status: "pending",
         offerExpiresAt,
+        offerAttempt: nextAttempt,
         lockedUntil: null,
         deliveredAt: null,
         retryCount: 0,
@@ -661,6 +717,7 @@ export async function declineWaitlistOffer(data, context, db) {
         {
           id: `continuation_${eventId}`,
           eventId,
+          campusId: event.campusId,
           continuationType: "promotion",
           reason: "promotion_scan_limit",
           intermediateHeadSequence: outcome.intermediateHeadSequence,
@@ -740,12 +797,6 @@ export async function leaveWaitlist(data, context, db) {
       throw new HttpsError("ABORTED", "Registration temporarily locked for migration");
     }
 
-    const nowMillis = Date.now();
-    const eventStartMillis = event.startAt?.toMillis ? event.startAt.toMillis() : (event.startAt?.seconds ? event.startAt.seconds * 1000 : 0);
-    if (eventStartMillis && nowMillis >= eventStartMillis) {
-      throw new HttpsError("FAILED_PRECONDITION", "Event has kicked off");
-    }
-
     if (!memberSnap.exists) {
       throw new HttpsError("NOT_FOUND", "Waitlist membership not found");
     }
@@ -756,29 +807,52 @@ export async function leaveWaitlist(data, context, db) {
     }
     const coordinator = capSnap.data();
 
-    // If candidate is non-head, advise client to use direct client batch PW-5
-    if (member.sequenceNumber > coordinator.headSequence) {
-      throw new HttpsError("FAILED_PRECONDITION", "Candidate is not at head of queue; use client batch");
-    }
-
-    const slotRef = firestore.collection("eventWaitlistSlots").doc(`${eventId}_${member.sequenceNumber}`);
+    const slotSeq = member.sequenceNumber;
+    const slotRef = firestore.collection("eventWaitlistSlots").doc(`${eventId}_${slotSeq}`);
     const slotSnap = await transaction.get(slotRef);
     if (!slotSnap.exists) {
       throw new HttpsError("NOT_FOUND", "Waitlist slot document not found");
     }
     const slot = slotSnap.data();
 
+    // L-04: Active offered candidate cannot leave on cancelled event
+    if (event.status === "cancelled" && slot.status === "offered") {
+      throw new HttpsError(
+        "FAILED_PRECONDITION",
+        "Cannot leave waitlist: active seat offer is being resolved by event cancellation. Please wait for cancellation processing."
+      );
+    }
+
     if (slot.status !== "waiting") {
       throw new HttpsError("FAILED_PRECONDITION", `Slot status is '${slot.status}', not 'waiting'`);
     }
 
-    // Normalize forward from headSequence + 1
+    const nowMillis = Date.now();
+    const eventStartMillis = event.startAt?.toMillis ? event.startAt.toMillis() : (event.startAt?.seconds ? event.startAt.seconds * 1000 : 0);
+    if (event.status !== "cancelled" && eventStartMillis && nowMillis >= eventStartMillis) {
+      throw new HttpsError("FAILED_PRECONDITION", "Event has kicked off");
+    }
+
+    // PW-5: Non-head candidate withdrawal
+    if (slotSeq > coordinator.headSequence) {
+      transaction.update(slotRef, {
+        status: "withdrawn",
+        resolvedAt: FieldValue.serverTimestamp(),
+      });
+      transaction.delete(memberRef);
+      transaction.update(coordinatorRef, {
+        waitlistCount: FieldValue.increment(-1),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      return { success: true, status: "withdrawn", nonHead: true };
+    }
+
+    // Head candidate withdrawal: normalize forward from headSequence + 1
     const outcome = await normalizeQueueHead(transaction, eventId, coordinator, coordinator.headSequence + 1);
 
     transaction.update(slotRef, {
       status: "withdrawn",
       resolvedAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
     });
     transaction.delete(memberRef);
 
@@ -801,31 +875,38 @@ export async function leaveWaitlist(data, context, db) {
         updatedAt: FieldValue.serverTimestamp(),
       });
 
-      transaction.set(
-        firestore.collection("eventWaitlistContinuations").doc(`continuation_${eventId}`),
-        {
-          id: `continuation_${eventId}`,
-          eventId,
-          continuationType: "head_normalization",
-          reason: "head_normalization_scan_limit",
-          intermediateHeadSequence: outcome.intermediateHeadSequence,
-          vacanciesRemaining: 0,
-          targetBatch: 0,
-          normalizationRequired: true,
-          status: "pending",
-          leaseWorkerId: null,
-          leaseExpiresAt: null,
-          generation: FieldValue.increment(1),
-          retryCount: 0,
-          errorMessage: null,
-          createdAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      );
+      if (event.status !== "cancelled") {
+        transaction.set(
+          firestore.collection("eventWaitlistContinuations").doc(`continuation_${eventId}`),
+          {
+            id: `continuation_${eventId}`,
+            eventId,
+            campusId: event.campusId,
+            continuationType: "head_normalization",
+            reason: "head_normalization_scan_limit",
+            intermediateHeadSequence: outcome.intermediateHeadSequence,
+            vacanciesRemaining: 0,
+            targetBatch: 0,
+            normalizationRequired: true,
+            status: "pending",
+            leaseWorkerId: null,
+            leaseExpiresAt: null,
+            generation: FieldValue.increment(1),
+            retryCount: 0,
+            errorMessage: null,
+            createdAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
     }
 
-    return { success: true, status: "withdrawn", continuationStaged: outcome.outcome === "limitReached" };
+    return {
+      success: true,
+      status: "withdrawn",
+      continuationStaged: outcome.outcome === "limitReached" && event.status !== "cancelled",
+    };
   });
   if (result?.continuationStaged) {
     await dispatchContinuationTask(eventId);
@@ -882,6 +963,10 @@ export async function promoteWaitlistCandidates(data, context, db) {
 
     if (event.registrationStatus === "migration_locked") {
       throw new HttpsError("ABORTED", "Registration temporarily locked for migration");
+    }
+
+    if (event.status === "cancelled") {
+      throw new HttpsError("FAILED_PRECONDITION", "Cannot promote waitlist candidates: event is cancelled.");
     }
 
     const nowMillis = Date.now();
@@ -950,6 +1035,7 @@ export async function promoteWaitlistCandidates(data, context, db) {
           {
             id: `continuation_${eventId}`,
             eventId,
+            campusId: event.campusId,
             continuationType: "promotion",
             reason: "promotion_scan_limit",
             intermediateHeadSequence: intermediateHeadSeq,
@@ -978,28 +1064,30 @@ export async function promoteWaitlistCandidates(data, context, db) {
     const offerExpiresAt = Timestamp.fromMillis(offerDeadlineMillis);
 
     for (const candidate of candidatesToPromote) {
+      const slotData = candidate.slotData || {};
+      const nextAttempt = (Number.isInteger(slotData.offerAttempt) ? slotData.offerAttempt : 0) + 1;
+
       transaction.update(firestore.collection("eventWaitlistSlots").doc(`${eventId}_${candidate.candidateSeq}`), {
         status: "offered",
         offeredAt: FieldValue.serverTimestamp(),
         offerExpiresAt,
-        updatedAt: FieldValue.serverTimestamp(),
+        offerAttempt: nextAttempt,
       });
 
       transaction.update(firestore.collection("eventWaitlistMembers").doc(`${eventId}_${candidate.userId}`), {
         status: "offered",
-        offeredAt: FieldValue.serverTimestamp(),
-        offerExpiresAt,
         updatedAt: FieldValue.serverTimestamp(),
       });
 
-      transaction.set(firestore.collection("eventWaitlistOutbox").doc(`${eventId}_${candidate.candidateSeq}`), {
-        id: `outbox_${eventId}_${candidate.candidateSeq}`,
+      transaction.set(firestore.collection("eventWaitlistOutbox").doc(`${eventId}_${candidate.candidateSeq}_a${nextAttempt}`), {
+        id: `outbox_${eventId}_${candidate.candidateSeq}_a${nextAttempt}`,
         eventId,
         candidateSequence: candidate.candidateSeq,
         recipientId: candidate.userId,
         type: "event_waitlist_offer",
         status: "pending",
         offerExpiresAt,
+        offerAttempt: nextAttempt,
         lockedUntil: null,
         deliveredAt: null,
         retryCount: 0,
@@ -1025,6 +1113,7 @@ export async function promoteWaitlistCandidates(data, context, db) {
         {
           id: `continuation_${eventId}`,
           eventId,
+          campusId: event.campusId,
           continuationType: "promotion",
           reason: limitReached ? "promotion_scan_limit" : "promotion_partial_batch",
           intermediateHeadSequence: newHeadSequence,
@@ -1100,6 +1189,10 @@ export async function fastForwardWaitlistHead(data, context, db) {
 
     if (event.registrationStatus === "migration_locked") {
       throw new HttpsError("ABORTED", "Registration temporarily locked for migration");
+    }
+
+    if (event.status === "cancelled") {
+      throw new HttpsError("FAILED_PRECONDITION", "Cannot fast-forward waitlist head: event is cancelled.");
     }
 
     const outcome = await normalizeQueueHead(transaction, eventId, coordinator, coordinator.headSequence, maxScan, firestore);

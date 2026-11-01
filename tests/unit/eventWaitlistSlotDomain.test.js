@@ -55,6 +55,8 @@ describe("Milestone 24 — Unit 24.1: Waitlist Domain Models", () => {
         "offeredAt",
         "offerExpiresAt",
         "resolvedAt",
+        "offerAttempt",
+        "cancellationCycleId",
       ]);
       expect(Object.isFrozen(EVENT_WAITLIST_SLOT_FIELDS)).toBe(true);
     });
@@ -177,6 +179,37 @@ describe("Milestone 24 — Unit 24.1: Waitlist Domain Models", () => {
 
       const resultSeq = validateWaitlistSlot(badSeq);
       expect(resultSeq.valid).toBe(false);
+    });
+
+    it("validates offerAttempt when present and rejects invalid values", () => {
+      const baseSlot = {
+        id: "evt-1_1",
+        eventId: "evt-1",
+        campusId: "apex-university",
+        userId: "user-1",
+        sequenceNumber: 1,
+        status: WAITLIST_SLOT_STATUSES.WAITING,
+        joinedAt: new Date(),
+      };
+
+      // Valid integer offerAttempt
+      expect(validateWaitlistSlot({ ...baseSlot, offerAttempt: 0 }).valid).toBe(true);
+      expect(validateWaitlistSlot({ ...baseSlot, offerAttempt: 3 }).valid).toBe(true);
+
+      // Invalid negative offerAttempt
+      const negRes = validateWaitlistSlot({ ...baseSlot, offerAttempt: -1 });
+      expect(negRes.valid).toBe(false);
+      expect(negRes.errors.some((e) => e.includes("offerAttempt"))).toBe(true);
+
+      // Invalid float offerAttempt
+      const floatRes = validateWaitlistSlot({ ...baseSlot, offerAttempt: 2.5 });
+      expect(floatRes.valid).toBe(false);
+      expect(floatRes.errors.some((e) => e.includes("offerAttempt"))).toBe(true);
+
+      // Unexpected field rejection
+      const unexpRes = validateWaitlistSlot({ ...baseSlot, unexpectedField: "foo" });
+      expect(unexpRes.valid).toBe(false);
+      expect(unexpRes.errors.some((e) => e.includes("Unexpected field"))).toBe(true);
     });
 
     it("calculates offer remaining time and activity correctly", () => {

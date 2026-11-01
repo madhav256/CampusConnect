@@ -777,7 +777,9 @@ describe("M24 Acceptance Test Matrix: TC-61 to TC-91", () => {
     const slot4 = (await adminDb.collection("eventWaitlistSlots").doc(`${eventId}_4`).get()).data();
     expect(slot4.status).toBe("offered");
 
-    const outboxSnap = await adminDb.collection("eventWaitlistOutbox").doc(`${eventId}_4`).get();
+    const outboxDoc = await adminDb.collection("eventWaitlistOutbox").doc(`${eventId}_4_a1`).get();
+    const legacyOutboxDoc = await adminDb.collection("eventWaitlistOutbox").doc(`${eventId}_4`).get();
+    const outboxSnap = outboxDoc.exists ? outboxDoc : legacyOutboxDoc;
     expect(outboxSnap.exists).toBe(true);
   });
 
@@ -1429,9 +1431,13 @@ describe("M24 Acceptance Test Matrix: TC-61 to TC-91", () => {
     const liveSlot = (await adminDb.collection("eventWaitlistSlots").doc(`${liveEventId}_1`).get()).data();
     expect(liveSlot.status).toBe("expired");
 
-    // Frozen event slot remained unmodified due to kickoff cutoff
+    // Post-kickoff uncancelled event slot transitions terminally to expired (D-04 / S-01)
     const frozenSlot = (await adminDb.collection("eventWaitlistSlots").doc(`${frozenEventId}_1`).get()).data();
-    expect(frozenSlot.status).toBe("offered");
+    expect(frozenSlot.status).toBe("expired");
+    expect(frozenSlot.resolvedAt).toBeDefined();
+
+    const frozenCap = (await adminDb.collection("eventCapacities").doc(frozenEventId).get()).data();
+    expect(frozenCap.offeredCount).toBe(0);
   });
 
   // TC-90: Sweeper Checkpoint Lease Locking & Competing Sweeper Recovery

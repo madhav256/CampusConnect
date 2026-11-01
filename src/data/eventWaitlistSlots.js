@@ -27,6 +27,8 @@ export const EVENT_WAITLIST_SLOT_FIELDS = Object.freeze([
   "offeredAt",
   "offerExpiresAt",
   "resolvedAt",
+  "offerAttempt",
+  "cancellationCycleId",
 ]);
 
 /**
@@ -142,6 +144,31 @@ export function validateWaitlistSlot(data) {
   if (isTerminalSlotStatus(data.status)) {
     if (!data.resolvedAt) {
       errors.push(`Terminal slot in status "${data.status}" should include resolvedAt timestamp`);
+    }
+  }
+
+  // Disallow unexpected fields
+  for (const field of Object.keys(data)) {
+    if (!EVENT_WAITLIST_SLOT_FIELDS.includes(field)) {
+      errors.push(`Unexpected field: "${field}"`);
+    }
+  }
+
+  // Optional offerAttempt validation (>= 0 integer)
+  if (data.offerAttempt !== undefined && data.offerAttempt !== null) {
+    if (
+      typeof data.offerAttempt !== "number" ||
+      !Number.isInteger(data.offerAttempt) ||
+      data.offerAttempt < 0
+    ) {
+      errors.push(`offerAttempt must be a non-negative integer. Received: ${data.offerAttempt}`);
+    }
+  }
+
+  // Optional cancellationCycleId validation (non-empty string)
+  if (data.cancellationCycleId !== undefined && data.cancellationCycleId !== null) {
+    if (typeof data.cancellationCycleId !== "string" || data.cancellationCycleId.trim() === "") {
+      errors.push(`cancellationCycleId must be a non-empty string or null. Received: ${data.cancellationCycleId}`);
     }
   }
 

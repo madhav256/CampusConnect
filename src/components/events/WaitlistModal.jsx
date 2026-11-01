@@ -179,6 +179,15 @@ export default function WaitlistModal({
           {activeIsOnWaitlist ? (
             /* User is already on waitlist */
             <div className="space-y-4">
+              {event?.status === "cancelled" && (
+                <div
+                  data-testid="waitlist-cancelled-banner"
+                  className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 font-medium"
+                >
+                  This event has been cancelled. You may withdraw your waitlist reservation below.
+                </div>
+              )}
+
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
                 <div className="flex items-start gap-3">
                   <CheckCircle className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
@@ -310,11 +319,11 @@ export default function WaitlistModal({
               <button
                 type="button"
                 data-testid="join-waitlist-button"
-                disabled={loading}
+                disabled={loading || event?.status === "cancelled"}
                 onClick={handleJoin}
                 className="w-full py-3 px-4 text-sm font-semibold rounded-xl text-white bg-amber-600 hover:bg-amber-700 transition shadow-sm disabled:opacity-50"
               >
-                {loading ? "Joining..." : "Join Waitlist"}
+                {loading ? "Joining..." : event?.status === "cancelled" ? "Registration Closed" : "Join Waitlist"}
               </button>
             </div>
           )}

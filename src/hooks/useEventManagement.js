@@ -22,13 +22,16 @@ import {
   COMMUNITY_MEMBER_ROLES,
   COMMUNITY_MEMBER_STATUSES,
 } from "../constants.js";
+import { onSnapshot } from "firebase/firestore";
 import { getEventTemporalState } from "../data/events.js";
+import { isCappedEvent } from "../data/eventCapacities.js";
 import {
   normalizeTimestamp,
   updateEvent,
   cancelEvent,
   republishEvent,
   deleteEvent,
+  eventCancellationReconciliationDocRef,
 } from "../services/eventService.js";
 import {
   deliverCancellationNotifications,
@@ -190,7 +193,9 @@ export function useEventManagement(event, explicitUser = null, explicitCampusId 
       (temporalState === "upcoming" || temporalState === "ongoing")
   );
 
-  const canRepublish = Boolean(
+  const isCapped = isCappedEvent(event) || (event?.capacity != null && Number(event.capacity) > 0);
+
+  const isRepublishEligible = Boolean(
     hasCampusParity &&
       isLeader &&
       event?.status === EVENT_STATUSES.CANCELLED &&
@@ -198,7 +203,8 @@ export function useEventManagement(event, explicitUser = null, explicitCampusId 
   );
 
   const canDelete = Boolean(
-    hasCampusParity &&
+    !isCapped &&
+      hasCampusParity &&
       isAdmin &&
       temporalState === "upcoming" &&
       (event?.status === EVENT_STATUSES.PUBLISHED ||
@@ -213,6 +219,7 @@ export function useEventManagement(event, explicitUser = null, explicitCampusId 
 
   // M23.4: Cancellation notification delivery state
   const [deliveryLedger, setDeliveryLedger] = useState(null);
+  const [cancellationReconciliation, setCancellationReconciliation] = useState(null);
   const [isDelivering, setIsDelivering] = useState(false);
   const [deliveryError, setDeliveryError] = useState(null);
 
@@ -240,6 +247,7 @@ export function useEventManagement(event, explicitUser = null, explicitCampusId 
     setDeliveryError(null);
     setIsDelivering(false);
     setDeliveryLedger(null);
+    setCancellationReconciliation(null);
     // Do NOT reset isMutatingRef.current here!
   }
 
@@ -252,7 +260,7 @@ export function useEventManagement(event, explicitUser = null, explicitCampusId 
       return;
     }
 
-    const unsubscribe = subscribeToDeliveryLedger(
+    const unsubscribeLedger = subscribeToDeliveryLedger(
       event.id,
       (ledger) => {
         if (isMountedRef.current && activeEventIdRef.current === event.id) {
@@ -265,10 +273,35 @@ export function useEventManagement(event, explicitUser = null, explicitCampusId 
       }
     );
 
-    return () => unsubscribe();
-  }, [event?.id, isCancelled]);
+    let unsubscribeRecon = () => {};
+    if (isCapped) {
+      const reconRef = eventCancellationReconciliationDocRef(event.id);
+      unsubscribeRecon = onSnapshot(
+        reconRef,
+        (docSnap) => {
+          if (isMountedRef.current && activeEventIdRef.current === event.id) {
+            setCancellationReconciliation(docSnap.exists() ? docSnap.data() : null);
+          }
+        },
+        (err) => {
+          console.warn("Cancellation reconciliation subscription notice:", err?.message);
+        }
+      );
+    }
+
+    return () => {
+      unsubscribeLedger();
+      unsubscribeRecon();
+    };
+  }, [event?.id, isCancelled, isCapped]);
 
   const effectiveDeliveryLedger = isCancelled ? deliveryLedger : null;
+
+  const isDeliveryCompleted = !effectiveDeliveryLedger || effectiveDeliveryLedger.status === "completed";
+  const isReconCompleted = !isCapped || (cancellationReconciliation && cancellationReconciliation.status === "completed");
+
+  const canRepublish = isRepublishEligible && isDeliveryCompleted && isReconCompleted;
+  const isRepublishGated = isRepublishEligible && (!isDeliveryCompleted || !isReconCompleted);
 
   const clearError = useCallback(() => {
     setMutationError(null);
@@ -455,6 +488,8 @@ export function useEventManagement(event, explicitUser = null, explicitCampusId 
     canEdit,
     canCancel,
     canRepublish,
+    isRepublishGated,
+    cancellationReconciliation,
     canDelete,
 
     isMutating,

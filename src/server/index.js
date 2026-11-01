@@ -5,7 +5,7 @@
 
 import { onCall } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { onDocumentCreated, onDocumentWritten } from "firebase-functions/v2/firestore";
 import { onTaskDispatched } from "firebase-functions/v2/tasks";
 import { getAdminDb } from "../../scripts/adminClient.mjs";
 
@@ -23,6 +23,10 @@ import { processExpiredOffers as handleProcessExpiredOffers } from "./expirySwee
 import { processWaitlistContinuations as handleProcessContinuations } from "./continuationWorker.js";
 import { normalizeQueueHead } from "./queueHeadNormalization.js";
 import { dispatchContinuationTask } from "./taskDispatcher.js";
+import {
+  ensureCappedEventCancelledReconciled as handleEnsureCappedEventCancelledReconciled,
+  reconcileCancelledEvent as handleReconcileCancelledEvent,
+} from "./cancellationReconciler.js";
 
 // ============================================================================
 // 1. Registered HTTPS Callable Functions (ADR-024 Rev 33 / PW-4, 5, 7B, 8, 9, 12)
@@ -68,6 +72,13 @@ export const promoteWaitlistCandidates = onCall(async (request) => {
  */
 export const fastForwardWaitlistHead = onCall(async (request) => {
   return await handleFastForwardWaitlistHead(request.data, request.auth, getAdminDb());
+});
+
+/**
+ * Milestone 25.2: Idempotent recovery helper ensuring capped event is reconciled.
+ */
+export const ensureCappedEventCancelledReconciled = onCall(async (request) => {
+  return await handleEnsureCappedEventCancelledReconciled(request.data, request.auth, getAdminDb());
 });
 
 // ============================================================================
@@ -145,6 +156,25 @@ export const deliverWaitlistOfferNotification = onDocumentCreated(
   }
 );
 
+/**
+ * Milestone 25.2: Document written trigger accelerating waitlist cancellation reconciliation.
+ */
+export const onEventCancelledReconcileWaitlist = onDocumentWritten(
+  "eventCancellationReconciliations/{eventId}",
+  async (event) => {
+    const afterSnap = event.data?.after;
+    if (!afterSnap || !afterSnap.exists) return null;
+    const data = afterSnap.data();
+    if (data.status === "pending" || data.status === "in_progress") {
+      return await handleReconcileCancelledEvent(event.params.eventId, {
+        adminDb: getAdminDb(),
+        expectedCycleId: data.cycleId,
+      });
+    }
+    return null;
+  }
+);
+
 // ============================================================================
 // 3. Core Module Re-Exports (For programmatic & unit test access)
 // ============================================================================
@@ -162,4 +192,6 @@ export {
   handleDeliverNotification,
   handleProcessExpiredOffers,
   handleProcessContinuations,
+  handleEnsureCappedEventCancelledReconciled,
+  handleReconcileCancelledEvent,
 };

@@ -142,13 +142,12 @@ export async function processWaitlistContinuations(params = {}, db) {
         transaction.get(capRef),
       ]);
 
-      if (!continuationSnap.exists || !eventSnap.exists || !capSnap.exists) {
+      if (!continuationSnap.exists || !eventSnap.exists) {
         return { type: "failed_integrity", errorMessage: "Missing companion documents" };
       }
 
       const liveContinuation = continuationSnap.data();
       const event = eventSnap.data();
-      const coordinator = capSnap.data();
 
       // Mandatory In-Transaction Lease Guard
       const currentNow = Date.now();
@@ -159,6 +158,26 @@ export async function processWaitlistContinuations(params = {}, db) {
       if (!isOwner || !isLeaseActive) {
         return { type: "aborted_lease_revoked" };
       }
+
+      // L-06: Immediately terminate continuation on cancelled events
+      if (event.status === "cancelled") {
+        transaction.update(continuationRef, {
+          status: "completed",
+          vacanciesRemaining: 0,
+          normalizationRequired: false,
+          generation: (liveContinuation.generation || 1) + 1,
+          leaseWorkerId: null,
+          leaseExpiresAt: null,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        return { type: "completed", cancelledEvent: true };
+      }
+
+      if (!capSnap.exists) {
+        return { type: "failed_integrity", errorMessage: "Missing companion coordinator document" };
+      }
+
+      const coordinator = capSnap.data();
 
       if (event.registrationStatus === "migration_locked") {
         transaction.update(continuationRef, {
@@ -343,28 +362,30 @@ export async function processWaitlistContinuations(params = {}, db) {
         const offerExpiresAt = Timestamp.fromMillis(offerDeadlineMillis);
 
         for (const candidate of candidatesToPromote) {
+          const slotData = candidate.slotData || {};
+          const nextAttempt = (Number.isInteger(slotData.offerAttempt) ? slotData.offerAttempt : 0) + 1;
+
           transaction.update(firestore.collection("eventWaitlistSlots").doc(`${eventId}_${candidate.candidateSeq}`), {
             status: "offered",
             offeredAt: FieldValue.serverTimestamp(),
             offerExpiresAt,
-            updatedAt: FieldValue.serverTimestamp(),
+            offerAttempt: nextAttempt,
           });
 
           transaction.update(firestore.collection("eventWaitlistMembers").doc(`${eventId}_${candidate.userId}`), {
             status: "offered",
-            offeredAt: FieldValue.serverTimestamp(),
-            offerExpiresAt,
             updatedAt: FieldValue.serverTimestamp(),
           });
 
-          transaction.set(firestore.collection("eventWaitlistOutbox").doc(`${eventId}_${candidate.candidateSeq}`), {
-            id: `outbox_${eventId}_${candidate.candidateSeq}`,
+          transaction.set(firestore.collection("eventWaitlistOutbox").doc(`${eventId}_${candidate.candidateSeq}_a${nextAttempt}`), {
+            id: `outbox_${eventId}_${candidate.candidateSeq}_a${nextAttempt}`,
             eventId,
             candidateSequence: candidate.candidateSeq,
             recipientId: candidate.userId,
             type: "event_waitlist_offer",
             status: "pending",
             offerExpiresAt,
+            offerAttempt: nextAttempt,
             lockedUntil: null,
             deliveredAt: null,
             retryCount: 0,
@@ -481,6 +502,15 @@ export async function processWaitlistContinuations(params = {}, db) {
   // Phase 3: Unified Generation-Fenced Terminal Update
   if (!disposition || disposition.type === "aborted_lease_revoked" || disposition.type === "migration_locked_deferred") {
     return { status: disposition?.type || "aborted" };
+  }
+
+  if (disposition?.cancelledEvent) {
+    return {
+      success: true,
+      disposition: "completed",
+      status: "completed",
+      details: disposition,
+    };
   }
 
   let followOnDispatchNeeded = false;

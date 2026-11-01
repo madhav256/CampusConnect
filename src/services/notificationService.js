@@ -116,8 +116,35 @@ export function normalizeNotification(id, data) {
   if (normalizedOfferExpiresAt !== null) {
     normalized.offerExpiresAt = normalizedOfferExpiresAt;
   }
+  if (safeData.offerAttempt !== undefined) {
+    normalized.offerAttempt = safeData.offerAttempt;
+  }
+  if (safeData.causalOrder !== undefined) {
+    normalized.causalOrder = safeData.causalOrder;
+  }
 
   return normalized;
+}
+
+export function compareNotificationsForFeed(a, b) {
+  const getMillis = (val) => {
+    if (!val) return 0;
+    if (val instanceof Date) return val.getTime();
+    if (typeof val.toMillis === "function") return val.toMillis();
+    if (typeof val.toDate === "function") return val.toDate().getTime();
+    if (typeof val === "number") return val;
+    return Number(val) || 0;
+  };
+  const timeA = getMillis(a.createdAt);
+  const timeB = getMillis(b.createdAt);
+  if (timeA !== timeB) return timeB - timeA;
+  const attemptA = a.causalOrder?.offerAttempt ?? a.offerAttempt ?? 0;
+  const attemptB = b.causalOrder?.offerAttempt ?? b.offerAttempt ?? 0;
+  if (attemptA !== attemptB) return attemptB - attemptA;
+  const stageA = a.causalOrder?.stageOrder ?? (a.type === "event_waitlist_offer" ? 2 : 1);
+  const stageB = b.causalOrder?.stageOrder ?? (b.type === "event_waitlist_offer" ? 2 : 1);
+  if (stageA !== stageB) return stageB - stageA;
+  return (b.id || "").localeCompare(a.id || "");
 }
 
 /**
@@ -144,6 +171,7 @@ export function subscribeToNotifications(userId, callback, onError) {
       const items = snapshot.docs.map((docSnap) =>
         normalizeNotification(docSnap.id, docSnap.data())
       );
+      items.sort(compareNotificationsForFeed);
       callback(items);
     },
     (error) => {

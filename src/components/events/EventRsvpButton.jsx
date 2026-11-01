@@ -40,6 +40,8 @@ export default function EventRsvpButton({
   availability = "available",
   referenceDate,
   coordinator = null,
+  deliveryLedger = null,
+  isLedgerLoading = false,
   metrics: propMetrics = null,
   isOnWaitlist = false,
   isOffered = false,
@@ -148,6 +150,25 @@ export default function EventRsvpButton({
   let isDisabled = false;
   let disabledReason = null;
 
+  const isCappedEventOrHasCycle = Boolean(isCapped || event?.cancellationCycleId);
+
+  const isDeliveryAttested = Boolean(
+    deliveryLedger &&
+      !isLedgerLoading &&
+      deliveryLedger.status === "completed" &&
+      event?.cancellationCycleId &&
+      deliveryLedger.cohortAttestedCycleId === event.cancellationCycleId &&
+      deliveryLedger.cohortProofDigest != null &&
+      deliveryLedger.lastChunkChainHash === deliveryLedger.cohortProofDigest &&
+      deliveryLedger.attestedRecipientCount === deliveryLedger.processedCount &&
+      deliveryLedger.completedAt != null &&
+      deliveryLedger.cohortAttestedAt != null
+  );
+
+  const isCancelledWithdrawalBlocked = isCappedEventOrHasCycle
+    ? !isDeliveryAttested
+    : Boolean(deliveryLedger && deliveryLedger.status !== "completed");
+
   if (!authUser && !isGoing) {
     isDisabled = true;
     disabledReason = "Sign in to RSVP";
@@ -160,6 +181,9 @@ export default function EventRsvpButton({
     if (!isGoing) {
       isDisabled = true;
       disabledReason = "Registration closed — event has been cancelled";
+    } else if (isCancelledWithdrawalBlocked) {
+      isDisabled = true;
+      disabledReason = "Cancellation notifications in progress — withdrawal available once delivery completes";
     }
   } else if (isEnded) {
     if (!isGoing) {

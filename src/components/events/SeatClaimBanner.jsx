@@ -45,6 +45,8 @@ function formatTimeRemaining(ms) {
 export default function SeatClaimBanner({
   eventId = null,
   userId = null,
+  event = null,
+  eventStatus = null,
   slot: propSlot = null,
   isOffered: propIsOffered = undefined,
   timeRemainingMs: propTimeRemainingMs = undefined,
@@ -83,8 +85,10 @@ export default function SeatClaimBanner({
   const [error, setError] = useState(null);
   const [showDeclineConfirm, setShowDeclineConfirm] = useState(false);
 
-  // If there is no active offer, do not render banner
-  if (!activeIsOffered || activeTimeRemaining <= 0) {
+  const isCancelled = eventStatus === "cancelled" || event?.status === "cancelled";
+
+  // If event is cancelled or there is no active offer, do not render banner
+  if (isCancelled || !activeIsOffered || activeTimeRemaining <= 0) {
     return null;
   }
 

@@ -532,3 +532,118 @@ export function eventWaitlistOutboxFixture(eventId, candidateSequence, recipient
   };
 }
 
+
+
+export function eventCancellationReconciliationFixture(
+  eventId = "event-test-1",
+  campusId = APEX_CAMPUS_ID,
+  communityId = "apex-ai-club",
+  actorId = TEST_UIDS.alice,
+  overrides = {}
+) {
+  return {
+    id: eventId,
+    eventId,
+    campusId,
+    communityId,
+    actorId,
+    cycleId: overrides.cycleId || "cycle_test_1234567890",
+    status: "pending",
+    lifecycleMode: "pre_kickoff",
+    initialOfferedCount: 0,
+    requeuedCount: 0,
+    expiredPostKickoffCount: 0,
+    noticesStagedCount: 0,
+    auditCursorSeq: 0,
+    auditedNoticesCount: 0,
+    failureReason: null,
+    completedAt: null,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    ...overrides,
+  };
+}
+
+export function systemMigrationManifestFixture(eventId = "event-test-1", overrides = {}) {
+  const status = overrides.status || "approved";
+  const defaultHistoricalEvidence = {
+    capturedAt: 1_700_000_000_000,
+    gitCommit: "2fb802bb20f1c4395f55aed81db9e5b96b73b2cf",
+    exportArchiveHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    manifestSchemaVersion: 1,
+    rsvpCohortCount: 0,
+    rsvpCohortHash: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  };
+
+  const base = {
+    schemaVersion: 1,
+    manifestId: overrides.manifestId || `manifest_${eventId}`,
+    eventId,
+    migrationCategory: "branch_2_pre_m23_header",
+    historicalEvidence: overrides.historicalEvidence || defaultHistoricalEvidence,
+    preparerIdentity: "operator_preparer_01",
+    preparerKeyId: "key_ed25519_preparer_01",
+    preparedAt: 1_700_000_000_000,
+    manifestDigest: "0000000000000000000000000000000000000000000000000000000000000000",
+    preparerSignature: "00".repeat(64),
+    status,
+  };
+
+  if (status === "draft") {
+    return { ...base, ...overrides };
+  }
+
+  const approvedFields = {
+    ...base,
+    authorizedBy: "operator_approver_01",
+    approverKeyId: "key_ed25519_approver_01",
+    authorizedAt: 1_700_000_001_000,
+    expiresAt: 1_700_604_801_000,
+    approvalSignature: "11".repeat(64),
+  };
+
+  if (status === "approved") {
+    return { ...approvedFields, ...overrides };
+  }
+
+  const inProgressFields = {
+    ...approvedFields,
+    consumedCycleId: overrides.consumedCycleId || `cycle_legacy_${eventId}`,
+    initializedAt: 1_700_000_002_000,
+    resumedAt: null,
+  };
+
+  if (status === "in_progress") {
+    return { ...inProgressFields, ...overrides };
+  }
+
+  // status === 'consumed'
+  return {
+    ...inProgressFields,
+    consumedAt: 1_700_000_003_000,
+    consumedBy: "legacy_migration_runner_worker_01",
+    ...overrides,
+  };
+}
+
+export function systemMigrationCohortChunkFixture(eventId = "event-test-1", chunkIndex = 0, overrides = {}) {
+  const recipientRsvpIds = overrides.recipientRsvpIds || [];
+  const recipientUserIds = overrides.recipientUserIds || [];
+  return {
+    id: `${eventId}_${chunkIndex}`,
+    eventId,
+    manifestId: overrides.manifestId || `manifest_${eventId}`,
+    manifestDigest: overrides.manifestDigest || "0000000000000000000000000000000000000000000000000000000000000000",
+    rsvpCohortHash: overrides.rsvpCohortHash || "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    chunkIndex,
+    totalChunks: overrides.totalChunks || 1,
+    totalRecipients: overrides.totalRecipients || recipientRsvpIds.length,
+    startOffset: overrides.startOffset || chunkIndex * 8,
+    recipientRsvpIds,
+    recipientUserIds,
+    chunkHash: overrides.chunkHash || "00".repeat(32),
+    prevChainHash: overrides.prevChainHash || null,
+    chainHash: overrides.chainHash || "00".repeat(32),
+    ...overrides,
+  };
+}

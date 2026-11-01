@@ -455,6 +455,21 @@ export async function promoteWaitlistCandidates({ eventId, targetVacancies, maxS
   return result.data;
 }
 
+/**
+ * Milestone 25.2: Ensures waitlist active offers are reconciled on a cancelled capped event.
+ *
+ * @param {string} eventId
+ * @returns {Promise<object>}
+ */
+export async function ensureCappedEventCancelledReconciled(eventId) {
+  if (!eventId || typeof eventId !== "string" || !eventId.trim()) {
+    throw new Error("[ensureCappedEventCancelledReconciled] eventId is required.");
+  }
+  const fn = httpsCallable(requireFunctions(), "ensureCappedEventCancelledReconciled");
+  const result = await fn({ eventId: eventId.trim() });
+  return result.data;
+}
+
 export {
   calculateQueuePosition,
   isOfferActive,

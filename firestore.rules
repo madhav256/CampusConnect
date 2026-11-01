@@ -1156,58 +1156,108 @@ service cloud.firestore {
 
       function hasValidInitialLedger(eId, r) {
         let ledgerPath = /databases/$(database)/documents/eventNotificationDeliveries/$(eId);
+        let ledger = existsAfter(ledgerPath) ? getAfter(ledgerPath).data : null;
         return !exists(ledgerPath) &&
-               existsAfter(ledgerPath) &&
-               getAfter(ledgerPath).data.id == eId &&
-               getAfter(ledgerPath).data.eventId == eId &&
-               getAfter(ledgerPath).data.campusId == r.campusId &&
-               getAfter(ledgerPath).data.communityId == r.communityId &&
-               getAfter(ledgerPath).data.actorId == request.auth.uid &&
-               getAfter(ledgerPath).data.status == 'pending' &&
-               getAfter(ledgerPath).data.checkpointVersion == 0 &&
-               getAfter(ledgerPath).data.processedCount == 0 &&
-               (!('lastProcessedRsvpId' in getAfter(ledgerPath).data) || getAfter(ledgerPath).data.lastProcessedRsvpId == null) &&
-               getAfter(ledgerPath).data.cycleId is string &&
-               getAfter(ledgerPath).data.cycleId.size() >= 10 &&
-               getAfter(ledgerPath).data.cycleId.size() <= 64;
+               ledger != null &&
+               ledger.id == eId &&
+               ledger.eventId == eId &&
+               ledger.campusId == r.campusId &&
+               ledger.communityId == r.communityId &&
+               ledger.actorId == request.auth.uid &&
+               ledger.status == 'pending' &&
+               ledger.checkpointVersion == 0 &&
+               ledger.processedCount == 0 &&
+               (!('lastProcessedRsvpId' in ledger) || ledger.lastProcessedRsvpId == null) &&
+               ledger.cycleId is string &&
+               ledger.cycleId.size() >= 10 &&
+               ledger.cycleId.size() <= 64;
       }
 
       function hasValidRepeatLedger(eId, r) {
         let ledgerPath = /databases/$(database)/documents/eventNotificationDeliveries/$(eId);
-        return exists(ledgerPath) &&
-               existsAfter(ledgerPath) &&
-               get(ledgerPath).data.status in ['completed', 'superseded'] &&
-               getAfter(ledgerPath).data.id == eId &&
-               getAfter(ledgerPath).data.eventId == eId &&
-               getAfter(ledgerPath).data.campusId == r.campusId &&
-               getAfter(ledgerPath).data.communityId == r.communityId &&
-               getAfter(ledgerPath).data.actorId == request.auth.uid &&
-               getAfter(ledgerPath).data.status == 'pending' &&
-               getAfter(ledgerPath).data.checkpointVersion == 0 &&
-               getAfter(ledgerPath).data.processedCount == 0 &&
-               (!('lastProcessedRsvpId' in getAfter(ledgerPath).data) || getAfter(ledgerPath).data.lastProcessedRsvpId == null) &&
-               getAfter(ledgerPath).data.cycleId is string &&
-               getAfter(ledgerPath).data.cycleId.size() >= 10 &&
-               getAfter(ledgerPath).data.cycleId.size() <= 64 &&
-               getAfter(ledgerPath).data.cycleId != get(ledgerPath).data.cycleId;
+        let prev = exists(ledgerPath) ? get(ledgerPath).data : null;
+        let ledger = existsAfter(ledgerPath) ? getAfter(ledgerPath).data : null;
+        return prev != null &&
+               ledger != null &&
+               prev.status in ['completed', 'superseded'] &&
+               ledger.id == eId &&
+               ledger.eventId == eId &&
+               ledger.campusId == r.campusId &&
+               ledger.communityId == r.communityId &&
+               ledger.actorId == request.auth.uid &&
+               ledger.status == 'pending' &&
+               ledger.checkpointVersion == 0 &&
+               ledger.processedCount == 0 &&
+               (!('lastProcessedRsvpId' in ledger) || ledger.lastProcessedRsvpId == null) &&
+               ledger.cycleId is string &&
+               ledger.cycleId.size() >= 10 &&
+               ledger.cycleId.size() <= 64 &&
+               ledger.cycleId != prev.cycleId;
+      }
+
+      function isCappedEventResource(eId, r) {
+        let capPath = /databases/$(database)/documents/eventCapacities/$(eId);
+        return ('capacity' in r && r.capacity != null) || exists(capPath);
+      }
+
+      function hasValidCappedCancellationReconciliation(eId, r) {
+        let ledgerPath = /databases/$(database)/documents/eventNotificationDeliveries/$(eId);
+        let reconPath = /databases/$(database)/documents/eventCancellationReconciliations/$(eId);
+        let isCapped = isCappedEventResource(eId, r);
+        let reconAfter = isCapped && existsAfter(reconPath) ? getAfter(reconPath).data : null;
+        let ledgerAfter = existsAfter(ledgerPath) ? getAfter(ledgerPath).data : null;
+        return !isCapped || (
+          reconAfter != null &&
+          ledgerAfter != null &&
+          reconAfter.status == 'pending' &&
+          reconAfter.cycleId == ledgerAfter.cycleId &&
+          (!exists(reconPath) || get(reconPath).data.status in ['completed', 'superseded'])
+        );
+      }
+
+      function hasValidCappedRepublishReconciliationGate(eId, r) {
+        let capPath = /databases/$(database)/documents/eventCapacities/$(eId);
+        let ledgerPath = /databases/$(database)/documents/eventNotificationDeliveries/$(eId);
+        let reconPath = /databases/$(database)/documents/eventCancellationReconciliations/$(eId);
+        let isCapped = isCappedEventResource(eId, r);
+        let capDoc = isCapped && exists(capPath) ? get(capPath).data : null;
+        let ledgerDoc = exists(ledgerPath) ? get(ledgerPath).data : null;
+        let reconBefore = isCapped && exists(reconPath) ? get(reconPath).data : null;
+        let reconAfter = isCapped && existsAfter(reconPath) ? getAfter(reconPath).data : null;
+        return !isCapped || (
+          ledgerDoc != null &&
+          ledgerDoc.status == 'completed' &&
+          'cohortAttestedCycleId' in ledgerDoc &&
+          ledgerDoc.cohortAttestedCycleId == ledgerDoc.cycleId &&
+          'cohortProofDigest' in ledgerDoc &&
+          ledgerDoc.cohortProofDigest is string &&
+          capDoc != null &&
+          capDoc.offeredCount == 0 &&
+          reconBefore != null &&
+          reconBefore.status == 'completed' &&
+          reconAfter != null &&
+          reconAfter.status == 'superseded' &&
+          reconAfter.cycleId == reconBefore.cycleId
+        );
       }
 
       function isValidPathwayB(eId, d, r, affected) {
+        let ledgerPath = /databases/$(database)/documents/eventNotificationDeliveries/$(eId);
+        let ledgerAfter = existsAfter(ledgerPath) ? getAfter(ledgerPath).data : null;
         return request.time <= r.endAt &&
-               affected.hasOnly(['status', 'updatedAt']) &&
-               d.title == r.title &&
-               d.slug == r.slug &&
-               d.description == r.description &&
-               d.category == r.category &&
-               d.location == r.location &&
-               d.startAt == r.startAt &&
-               d.endAt == r.endAt &&
-               d.imageURL == r.imageURL &&
-               d.organizerName == r.organizerName &&
-               (hasValidInitialLedger(eId, r) || hasValidRepeatLedger(eId, r));
+               (affected.hasOnly(['status', 'updatedAt']) || affected.hasOnly(['status', 'cancellationCycleId', 'updatedAt'])) &&
+               (!('cancellationCycleId' in d) || (
+                 d.cancellationCycleId is string &&
+                 d.cancellationCycleId.size() >= 10 &&
+                 d.cancellationCycleId.size() <= 64 &&
+                 ledgerAfter != null &&
+                 d.cancellationCycleId == ledgerAfter.cycleId
+               )) &&
+               (hasValidInitialLedger(eId, r) || hasValidRepeatLedger(eId, r)) &&
+               hasValidCappedCancellationReconciliation(eId, r);
       }
 
-      function isValidPathwayC(d, r, affected) {
+      function isValidPathwayC(eId, d, r, affected) {
         return request.time < r.startAt &&
                affected.hasOnly(['status', 'updatedAt']) &&
                d.title == r.title &&
@@ -1218,7 +1268,8 @@ service cloud.firestore {
                d.startAt == r.startAt &&
                d.endAt == r.endAt &&
                d.imageURL == r.imageURL &&
-               d.organizerName == r.organizerName;
+               d.organizerName == r.organizerName &&
+               hasValidCappedRepublishReconciliationGate(eId, r);
       }
 
       function isValidEventUpdate(eId) {
@@ -1237,7 +1288,7 @@ service cloud.firestore {
                (
                  (r.status == 'published' && d.status == 'published' && isValidPathwayA(eId, d, r, affected)) ||
                  (r.status == 'published' && d.status == 'cancelled' && isValidPathwayB(eId, d, r, affected)) ||
-                 (r.status == 'cancelled' && d.status == 'published' && isValidPathwayC(d, r, affected))
+                 (r.status == 'cancelled' && d.status == 'published' && isValidPathwayC(eId, d, r, affected))
                );
       }
 
@@ -1910,15 +1961,165 @@ service cloud.firestore {
       allow get: if isAuthenticated() && isAuthorizedToReadLedger(eventId);
       allow list: if false;
 
-      allow create: if isAuthenticated() && isValidLedgerCreate(eventId);
+      allow create: if isAuthenticated() && resource == null && isValidLedgerCreate(eventId);
 
-      allow update: if isAuthenticated() && (
+      allow update: if isAuthenticated() && resource != null && (
         (request.resource.data.status in ['in_progress', 'completed'] && isValidLedgerCheckpointUpdate(eventId)) ||
         (request.resource.data.status == 'pending' && isValidLedgerRepeatCancellationUpdate(eventId)) ||
         (request.resource.data.status == 'superseded' && isValidLedgerSupersededUpdate(eventId))
       );
 
       allow delete: if false;
+    }
+
+    // 12. Event Cancellation Reconciliations collection (Milestone 25.2: Unit 4 / Phase D)
+    match /eventCancellationReconciliations/{eventId} {
+      function isValidReconciliationClientPendingWrite(eId, isCreate) {
+        let recon = request.resource.data;
+        let eventPath = /databases/$(database)/documents/events/$(eId);
+        let capPath = /databases/$(database)/documents/eventCapacities/$(eId);
+        let eventAfter = existsAfter(eventPath) ? getAfter(eventPath).data : null;
+        let cap = exists(capPath) ? get(capPath).data : null;
+        let expectedMode = eventAfter != null && request.time < eventAfter.startAt ? 'pre_kickoff' : 'post_kickoff';
+
+        return eventAfter != null &&
+          eventAfter.status == 'cancelled' &&
+          eventAfter.updatedAt == request.time &&
+          recon.keys().hasOnly(['id', 'eventId', 'campusId', 'communityId', 'actorId', 'cycleId', 'status', 'lifecycleMode', 'initialOfferedCount', 'requeuedCount', 'expiredPostKickoffCount', 'noticesStagedCount', 'auditCursorSeq', 'auditedNoticesCount', 'failureReason', 'completedAt', 'createdAt', 'updatedAt']) &&
+          recon.id == eId &&
+          recon.eventId == eId &&
+          recon.campusId == eventAfter.campusId &&
+          recon.communityId == eventAfter.communityId &&
+          recon.actorId == request.auth.uid &&
+          recon.cycleId is string &&
+          recon.cycleId.matches('^[a-zA-Z0-9_-]{10,64}$') &&
+          (!('cancellationCycleId' in eventAfter) || recon.cycleId == eventAfter.cancellationCycleId) &&
+          recon.status == 'pending' &&
+          recon.lifecycleMode == expectedMode &&
+          recon.initialOfferedCount == (cap != null && cap.offeredCount != null ? cap.offeredCount : 0) &&
+          recon.requeuedCount == 0 &&
+          recon.expiredPostKickoffCount == 0 &&
+          recon.noticesStagedCount == 0 &&
+          recon.auditCursorSeq == 0 &&
+          recon.auditedNoticesCount == 0 &&
+          recon.failureReason == null &&
+          recon.completedAt == null &&
+          (!isCreate ? (resource.data.status in ['completed', 'superseded'] && recon.cycleId != resource.data.cycleId && recon.createdAt == resource.data.createdAt) : recon.createdAt == request.time) &&
+          recon.updatedAt == request.time;
+      }
+
+      function isValidReconciliationClientSupersededWrite(eId) {
+        let reconBefore = resource.data;
+        let reconAfter = request.resource.data;
+        let eventPath = /databases/$(database)/documents/events/$(eId);
+        let ledgerPath = /databases/$(database)/documents/eventNotificationDeliveries/$(eId);
+        let eventAfter = existsAfter(eventPath) ? getAfter(eventPath).data : null;
+        let ledgerDoc = exists(ledgerPath) ? get(ledgerPath).data : null;
+        let allowedKeys = [
+          'id', 'eventId', 'campusId', 'communityId', 'actorId', 'cycleId',
+          'status', 'lifecycleMode', 'initialOfferedCount', 'requeuedCount',
+          'expiredPostKickoffCount', 'noticesStagedCount', 'auditCursorSeq',
+          'auditedNoticesCount', 'failureReason', 'completedAt', 'createdAt', 'updatedAt'
+        ];
+
+        return eventAfter != null &&
+          eventAfter.status == 'published' &&
+          eventAfter.updatedAt == request.time &&
+          ledgerDoc != null &&
+          ledgerDoc.status == 'completed' &&
+          ledgerDoc.cycleId == reconBefore.cycleId &&
+          ledgerDoc.processedCount is int &&
+          ledgerDoc.processedCount >= 0 &&
+          (ledgerDoc.processedCount == 0
+            ? (ledgerDoc.checkpointVersion == 0 && ledgerDoc.lastProcessedRsvpId == null)
+            : (ledgerDoc.checkpointVersion is int && ledgerDoc.checkpointVersion > 0 &&
+               ledgerDoc.lastProcessedRsvpId is string && ledgerDoc.lastProcessedRsvpId.size() > 0)) &&
+          'cohortAttestedCycleId' in ledgerDoc &&
+          ledgerDoc.cohortAttestedCycleId == reconBefore.cycleId &&
+          'attestedRecipientCount' in ledgerDoc &&
+          ledgerDoc.attestedRecipientCount is int &&
+          ledgerDoc.attestedRecipientCount >= 0 &&
+          ledgerDoc.attestedRecipientCount == ledgerDoc.processedCount &&
+          'cohortProofDigest' in ledgerDoc &&
+          ledgerDoc.cohortProofDigest is string &&
+          ledgerDoc.cohortProofDigest.matches('^[a-f0-9]{64}$') &&
+          'lastChunkChainHash' in ledgerDoc &&
+          ledgerDoc.lastChunkChainHash is string &&
+          ledgerDoc.lastChunkChainHash == ledgerDoc.cohortProofDigest &&
+          'completedAt' in ledgerDoc &&
+          ledgerDoc.completedAt is timestamp &&
+          'cohortAttestedAt' in ledgerDoc &&
+          ledgerDoc.cohortAttestedAt is timestamp &&
+          ledgerDoc.cohortAttestedAt <= request.time &&
+          reconBefore.keys().hasOnly(allowedKeys) &&
+          reconBefore.keys().hasAll(allowedKeys) &&
+          reconAfter.keys().hasOnly(allowedKeys) &&
+          reconAfter.keys().hasAll(allowedKeys) &&
+          reconAfter.diff(reconBefore).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          reconAfter.status == 'superseded' &&
+          reconAfter.updatedAt == request.time &&
+          reconBefore.id == eId &&
+          reconBefore.eventId == eId &&
+          reconBefore.campusId is string &&
+          reconBefore.campusId.size() > 0 &&
+          reconBefore.campusId == eventAfter.campusId &&
+          reconBefore.communityId is string &&
+          reconBefore.communityId.size() > 0 &&
+          reconBefore.communityId == eventAfter.communityId &&
+          reconBefore.actorId is string &&
+          reconBefore.actorId.size() > 0 &&
+          reconBefore.cycleId is string &&
+          reconBefore.cycleId.matches('^[a-zA-Z0-9_-]{10,64}$') &&
+          reconBefore.status == 'completed' &&
+          reconBefore.failureReason == null &&
+          reconBefore.lifecycleMode in ['pre_kickoff', 'post_kickoff'] &&
+          reconBefore.initialOfferedCount is int && reconBefore.initialOfferedCount >= 0 &&
+          reconBefore.requeuedCount is int && reconBefore.requeuedCount >= 0 &&
+          reconBefore.expiredPostKickoffCount is int && reconBefore.expiredPostKickoffCount >= 0 &&
+          reconBefore.noticesStagedCount is int && reconBefore.noticesStagedCount >= 0 &&
+          reconBefore.auditCursorSeq is int && reconBefore.auditCursorSeq >= 0 &&
+          reconBefore.auditedNoticesCount is int && reconBefore.auditedNoticesCount >= 0 &&
+          reconBefore.initialOfferedCount == reconBefore.requeuedCount + reconBefore.expiredPostKickoffCount &&
+          reconBefore.noticesStagedCount == reconBefore.initialOfferedCount &&
+          reconBefore.auditedNoticesCount == reconBefore.noticesStagedCount &&
+          (reconBefore.lifecycleMode == 'pre_kickoff' ? reconBefore.expiredPostKickoffCount == 0 : reconBefore.requeuedCount == 0) &&
+          reconBefore.completedAt is timestamp &&
+          reconBefore.completedAt <= request.time &&
+          reconBefore.createdAt is timestamp &&
+          reconBefore.createdAt <= reconBefore.completedAt &&
+          reconBefore.updatedAt is timestamp &&
+          reconBefore.completedAt <= reconBefore.updatedAt &&
+          reconBefore.updatedAt <= request.time;
+      }
+
+      function isAuthorizedToReadReconciliation(eId) {
+        let eventPath = /databases/$(database)/documents/events/$(eId);
+        return resource != null ? (
+          resource.data.campusId == getUserCampusId() && (
+            request.auth.uid == resource.data.actorId ||
+            isCommunityModeratorOrAdmin(resource.data.get('communityId', null))
+          )
+        ) : (
+          exists(eventPath) &&
+          get(eventPath).data.campusId == getUserCampusId() &&
+          isCommunityModeratorOrAdmin(get(eventPath).data.get('communityId', null))
+        );
+      }
+
+      allow get: if isAuthenticated() && isAuthorizedToReadReconciliation(eventId);
+      allow list, delete: if false;
+
+      allow create: if isAuthenticated() && resource == null && isValidReconciliationClientPendingWrite(eventId, true);
+
+      allow update: if isAuthenticated() && resource != null && (
+        (request.resource.data.status == 'superseded' && isValidReconciliationClientSupersededWrite(eventId)) ||
+        (request.resource.data.status == 'pending' && resource.data.status in ['completed', 'superseded'] && isValidReconciliationClientPendingWrite(eventId, false))
+      );
+    }
+
+    // 13. System Migration Cohort Chunks collection (Milestone 25.2: Admin SDK only)
+    match /systemMigrationCohortChunks/{chunkId} {
+      allow read, write: if false;
     }
   }
 }

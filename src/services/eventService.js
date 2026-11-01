@@ -39,7 +39,11 @@ import {
   createInitialEventCapacity,
   isCappedEvent,
 } from "../data/eventCapacities.js";
-import { promoteWaitlistCandidates } from "./eventWaitlistService.js";
+import {
+  promoteWaitlistCandidates,
+  ensureCappedEventCancelledReconciled,
+} from "./eventWaitlistService.js";
+import { resumeCancellationDelivery } from "./eventNotificationDeliveryService.js";
 
 function requireDb() {
   if (!isFirebaseConfigured || !db) {
@@ -1185,6 +1189,20 @@ export function generateCycleId() {
 }
 
 /**
+ * Returns a DocumentReference for an Event Cancellation Reconciliation document.
+ * Root collection: eventCancellationReconciliations/{eventId}
+ *
+ * @param {string} eventId
+ * @returns {import("firebase/firestore").DocumentReference}
+ */
+export function eventCancellationReconciliationDocRef(eventId) {
+  if (!eventId || typeof eventId !== "string" || !eventId.trim()) {
+    throw new Error("Event ID is required to resolve cancellation reconciliation document reference.");
+  }
+  return doc(requireDb(), "eventCancellationReconciliations", eventId.trim());
+}
+
+/**
  * Cancels an event by transitioning its status from 'published' to 'cancelled'
  * while atomically creating or reinitializing its delivery ledger at
  * eventNotificationDeliveries/{eventId} (Pathway B two-way atomic handshake).
@@ -1239,6 +1257,23 @@ export async function cancelEvent(
   const trimmedEventId = eventId.trim();
   const eRef = eventDocRef(trimmedEventId);
   const ledgerRef = deliveryLedgerDocRef(trimmedEventId);
+  const capRef = doc(firestore, "eventCapacities", trimmedEventId);
+  const reconRef = eventCancellationReconciliationDocRef(trimmedEventId);
+
+  const isCapped = Boolean(
+    isCappedEvent(currentEvent) ||
+    currentEvent.registrationType === "capped" ||
+    (currentEvent.capacity !== undefined && currentEvent.capacity !== null && Number(currentEvent.capacity) > 0)
+  );
+
+  let capSnap = null;
+  if (isCapped) {
+    try {
+      capSnap = await getDoc(capRef);
+    } catch {
+      capSnap = null;
+    }
+  }
 
   // Resolve actor identity
   const currentUid = auth?.currentUser?.uid || null;
@@ -1267,10 +1302,14 @@ export async function cancelEvent(
 
   const batch = writeBatch(firestore);
 
-  batch.update(eRef, {
+  const eventUpdates = {
     status: EVENT_STATUSES.CANCELLED,
     updatedAt: serverTimestamp(),
-  });
+  };
+  if (isCapped) {
+    eventUpdates.cancellationCycleId = cycleId;
+  }
+  batch.update(eRef, eventUpdates);
 
   if (!existingLedgerSnap || !existingLedgerSnap.exists()) {
     // Initial ledger creation
@@ -1313,14 +1352,83 @@ export async function cancelEvent(
     batch.update(ledgerRef, repeatLedgerUpdates);
   }
 
+  if (isCapped) {
+    let existingReconSnap;
+    try {
+      existingReconSnap = await getDoc(reconRef);
+    } catch {
+      existingReconSnap = null;
+    }
+
+    const isPreKickoff = refNow.getTime() < existingStartAt.getTime();
+    const lifecycleMode = isPreKickoff ? "pre_kickoff" : "post_kickoff";
+    const initialOfferedCount = (capSnap && capSnap.exists()) ? (capSnap.data().offeredCount || 0) : 0;
+
+    if (!existingReconSnap || !existingReconSnap.exists()) {
+      const initialRecon = {
+        id: trimmedEventId,
+        eventId: trimmedEventId,
+        campusId: currentEvent.campusId,
+        communityId: currentEvent.communityId,
+        actorId,
+        cycleId,
+        status: "pending",
+        lifecycleMode,
+        initialOfferedCount,
+        requeuedCount: 0,
+        expiredPostKickoffCount: 0,
+        noticesStagedCount: 0,
+        auditCursorSeq: 0,
+        auditedNoticesCount: 0,
+        failureReason: null,
+        completedAt: null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      batch.set(reconRef, initialRecon);
+    } else {
+      const reconData = existingReconSnap.data();
+      if (reconData.status !== "completed" && reconData.status !== "superseded") {
+        throw new Error(
+          `Cannot cancel event while a reconciliation cycle is currently active (${reconData.status}).`
+        );
+      }
+      const repeatReconUpdates = {
+        actorId,
+        cycleId,
+        status: "pending",
+        lifecycleMode,
+        initialOfferedCount,
+        requeuedCount: 0,
+        expiredPostKickoffCount: 0,
+        noticesStagedCount: 0,
+        auditCursorSeq: 0,
+        auditedNoticesCount: 0,
+        failureReason: null,
+        completedAt: null,
+        updatedAt: serverTimestamp(),
+      };
+      batch.update(reconRef, repeatReconUpdates);
+    }
+  }
+
   await batch.commit();
+
+  if (isCapped) {
+    try {
+      await ensureCappedEventCancelledReconciled(trimmedEventId);
+    } catch (err) {
+      console.warn("Failed to trigger immediate reconciliation; background worker/sweeper will complete it:", err);
+    }
+  }
+
   return { cycleId };
 }
 
 /**
  * Republishes a cancelled event by transitioning its status from 'cancelled' to 'published'.
  * Permitted only while upcoming (now < startAt).
- * If an active delivery ledger exists, marks it 'superseded' atomically in the same batch.
+ * Gated by completed attendee delivery and waitlist cancellation reconciliation.
  *
  * @param {string} eventId
  * @param {object} currentEvent
@@ -1365,6 +1473,13 @@ export async function republishEvent(eventId, currentEvent, referenceNow = new D
   const trimmedEventId = eventId.trim();
   const eRef = eventDocRef(trimmedEventId);
   const ledgerRef = deliveryLedgerDocRef(trimmedEventId);
+  const reconRef = eventCancellationReconciliationDocRef(trimmedEventId);
+
+  const isCapped = Boolean(
+    isCappedEvent(currentEvent) ||
+    currentEvent.registrationType === "capped" ||
+    (currentEvent.capacity !== undefined && currentEvent.capacity !== null && Number(currentEvent.capacity) > 0)
+  );
 
   let ledgerSnap;
   try {
@@ -1373,6 +1488,72 @@ export async function republishEvent(eventId, currentEvent, referenceNow = new D
     ledgerSnap = null;
   }
 
+  if (isCapped) {
+    // 1. Ensure attendee delivery ledger is completed
+    if (ledgerSnap && ledgerSnap.exists()) {
+      let ledgerData = ledgerSnap.data();
+      if (ledgerData.status === "pending" || ledgerData.status === "in_progress") {
+        try {
+          await resumeCancellationDelivery(trimmedEventId);
+          ledgerSnap = await getDoc(ledgerRef);
+          ledgerData = ledgerSnap.data();
+        } catch (err) {
+          console.warn("Failed to auto-resume cancellation delivery:", err);
+        }
+      }
+      if (ledgerData.status !== "completed") {
+        throw new Error(
+          `Cannot republish event until cancellation notifications have finished delivering (${ledgerData.status}).`
+        );
+      }
+    }
+
+    // 2. Ensure waitlist cancellation reconciliation is completed
+    let reconSnap;
+    try {
+      reconSnap = await getDoc(reconRef);
+    } catch {
+      reconSnap = null;
+    }
+
+    if (!reconSnap || !reconSnap.exists() || reconSnap.data().status !== "completed") {
+      try {
+        await ensureCappedEventCancelledReconciled(trimmedEventId);
+        reconSnap = await getDoc(reconRef);
+      } catch (err) {
+        console.warn("Failed to trigger ensureCappedEventCancelledReconciled on republish:", err);
+      }
+    }
+
+    if (!reconSnap || !reconSnap.exists() || reconSnap.data().status !== "completed") {
+      const reconStatus = reconSnap?.exists() ? reconSnap.data().status : "missing";
+      throw new Error(
+        `Cannot republish event until waitlist cancellation reconciliation has completed (${reconStatus}).`
+      );
+    }
+
+    // 3. Commit 2-document batch
+    const batch = writeBatch(firestore);
+    batch.update(eRef, {
+      status: EVENT_STATUSES.PUBLISHED,
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(reconRef, {
+      status: "superseded",
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+
+    // 4. Trigger waitlist promotion for any newly available spots
+    try {
+      await promoteWaitlistCandidates({ eventId: trimmedEventId });
+    } catch (err) {
+      console.warn("Failed to trigger promoteWaitlistCandidates after republishing:", err);
+    }
+    return;
+  }
+
+  // Uncapped event republishing
   if (ledgerSnap && ledgerSnap.exists()) {
     const ledgerData = ledgerSnap.data();
     if (ledgerData.status === "pending" || ledgerData.status === "in_progress") {
@@ -1443,6 +1624,11 @@ export async function deleteEvent(eventId, currentEvent, referenceNow = new Date
   const state = getEventTemporalState(currentEvent, refNow);
   if (state !== "upcoming" || refNow.getTime() >= existingStartAt.getTime()) {
     throw new Error("Only upcoming events can be deleted.");
+  }
+
+  // X-01: Hard deletion of capped events is strictly prohibited
+  if (isCappedEvent(currentEvent) || (currentEvent.capacity != null && Number(currentEvent.capacity) > 0)) {
+    throw new Error("Capped events with waitlist or capacity configuration cannot be deleted.");
   }
 
   const firestore = requireDb();

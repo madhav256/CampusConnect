@@ -1,6 +1,7 @@
 import { getAdminDb, FieldValue, Timestamp } from "../../scripts/adminClient.mjs";
 import { normalizeQueueHead } from "./queueHeadNormalization.js";
 import { dispatchContinuationTask } from "./taskDispatcher.js";
+import { reconcileCancelledEvent } from "./cancellationReconciler.js";
 
 /**
  * processExpiredOffers (Contract 6)
@@ -77,7 +78,9 @@ export async function processExpiredOffers(options = {}, db) {
   let rolledOverCount = 0;
   let exhaustedCount = 0;
   let deferredKickoffCount = 0;
+  let expiredPostKickoffCount = 0;
   let lastEvaluatedDoc = null;
+  let shortPageEncountered = false;
 
   const BATCH_LIMIT = options.limit || 25;
   let residualLimit = BATCH_LIMIT;
@@ -85,6 +88,7 @@ export async function processExpiredOffers(options = {}, db) {
   const MAX_WRAP_AROUNDS = 1;
 
   while (residualLimit > 0 && wrapArounds <= MAX_WRAP_AROUNDS) {
+    const pageLimit = residualLimit;
     let query = firestore.collectionGroup("eventWaitlistSlots")
       .where("status", "==", "offered")
       .where("offerExpiresAt", "<=", nowTimestamp)
@@ -94,7 +98,7 @@ export async function processExpiredOffers(options = {}, db) {
     if (cursorExpiresAt && cursorPath) {
       query = query.startAfter(cursorExpiresAt, cursorPath);
     }
-    query = query.limit(residualLimit);
+    query = query.limit(pageLimit);
 
     const snapshot = await query.get();
 
@@ -113,6 +117,9 @@ export async function processExpiredOffers(options = {}, db) {
     // Process each expired slot
     for (const doc of snapshot.docs) {
       lastEvaluatedDoc = doc;
+      // In-memory cursor advance per S-02
+      cursorExpiresAt = doc.data().offerExpiresAt || null;
+      cursorPath = doc.ref.path;
       const slotData = doc.data();
       const eventId = slotData.eventId;
       const slotSeq = slotData.sequenceNumber;
@@ -143,10 +150,45 @@ export async function processExpiredOffers(options = {}, db) {
             return { action: "already_resolved" };
           }
 
-          // Kickoff Freeze & Migration Lock: Zero lifecycle writes, cursor advances past
+          // Kickoff Freeze & Migration Lock / Post-Kickoff Terminal Expiry (D-04 / S-01)
           const eventStartMillis = event.startAt?.toMillis ? event.startAt.toMillis() : (event.startAt?.seconds ? event.startAt.seconds * 1000 : 0);
-          if ((eventStartMillis && nowMillis >= eventStartMillis) || event.registrationStatus === "migration_locked") {
+          const isPostKickoff = Boolean(eventStartMillis && nowMillis >= eventStartMillis);
+
+          if (event.registrationStatus === "migration_locked") {
             return { action: "deferred_frozen" };
+          }
+
+          // Terminal Post-Kickoff Expiry on Uncancelled Events (D-04 / S-01)
+          if (isPostKickoff && event.status !== "cancelled") {
+            const candidateUserId = liveSlot.userId;
+            const memberRef = firestore.collection("eventWaitlistMembers").doc(`${eventId}_${candidateUserId}`);
+            const memberSnap = await transaction.get(memberRef);
+
+            // Terminally expire slot without updatedAt, write resolvedAt (D-05)
+            transaction.update(liveSlotRef, {
+              status: "expired",
+              resolvedAt: FieldValue.serverTimestamp(),
+            });
+
+            // Delete companion member doc if exists
+            if (memberSnap.exists) {
+              transaction.delete(memberRef);
+            }
+
+            // Decrement coordinator offeredCount clamped at 0 without promoting or updating waitlistCount/headSequence
+            const currentOffered = coordinator.offeredCount || 0;
+            transaction.update(coordinatorRef, {
+              offeredCount: Math.max(0, currentOffered - 1),
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+
+            return { action: "expired_post_kickoff" };
+          }
+
+          // L-07: All expired offers on cancelled events are barred from ordinary S-01 sweeper
+          // and deferred to cancellation reconciliation (Phases C/D)
+          if (event.status === "cancelled") {
+            return { action: "deferred_cancellation_reconciliation" };
           }
 
           const candidateUserId = liveSlot.userId;
@@ -159,11 +201,10 @@ export async function processExpiredOffers(options = {}, db) {
             outcome = await normalizeQueueHead(transaction, eventId, coordinator);
           }
 
-          // Mark slot expired and delete companion member
+          // Mark slot expired and delete companion member (D-05: omit updatedAt, write resolvedAt)
           transaction.update(liveSlotRef, {
             status: "expired",
             resolvedAt: FieldValue.serverTimestamp(),
-            updatedAt: FieldValue.serverTimestamp(),
           });
           if (memberSnap.exists) {
             transaction.delete(memberRef);
@@ -172,6 +213,8 @@ export async function processExpiredOffers(options = {}, db) {
           if (outcome && outcome.outcome === "candidateFound") {
             const successorSeq = outcome.candidateSequence;
             const successorUserId = outcome.candidateSlot.userId;
+            const successorSlot = outcome.candidateSlot;
+            const nextAttempt = (Number.isInteger(successorSlot.offerAttempt) ? successorSlot.offerAttempt : 0) + 1;
 
             const offerDurationMs = 24 * 60 * 60 * 1000;
             const offerDeadlineMillis = Math.min(nowMillis + offerDurationMs, eventStartMillis || (nowMillis + offerDurationMs));
@@ -181,13 +224,11 @@ export async function processExpiredOffers(options = {}, db) {
               status: "offered",
               offeredAt: FieldValue.serverTimestamp(),
               offerExpiresAt,
-              updatedAt: FieldValue.serverTimestamp(),
+              offerAttempt: nextAttempt,
             });
 
             transaction.update(firestore.collection("eventWaitlistMembers").doc(`${eventId}_${successorUserId}`), {
               status: "offered",
-              offeredAt: FieldValue.serverTimestamp(),
-              offerExpiresAt,
               updatedAt: FieldValue.serverTimestamp(),
             });
 
@@ -197,14 +238,15 @@ export async function processExpiredOffers(options = {}, db) {
               updatedAt: FieldValue.serverTimestamp(),
             });
 
-            transaction.set(firestore.collection("eventWaitlistOutbox").doc(`${eventId}_${successorSeq}`), {
-              id: `outbox_${eventId}_${successorSeq}`,
+            transaction.set(firestore.collection("eventWaitlistOutbox").doc(`${eventId}_${successorSeq}_a${nextAttempt}`), {
+              id: `outbox_${eventId}_${successorSeq}_a${nextAttempt}`,
               eventId,
               candidateSequence: successorSeq,
               recipientId: successorUserId,
               type: "event_waitlist_offer",
               status: "pending",
               offerExpiresAt,
+              offerAttempt: nextAttempt,
               lockedUntil: null,
               deliveredAt: null,
               retryCount: 0,
@@ -228,6 +270,7 @@ export async function processExpiredOffers(options = {}, db) {
               {
                 id: `continuation_${eventId}`,
                 eventId,
+                campusId: event.campusId || coordinator.campusId,
                 continuationType: "promotion",
                 reason: "promotion_scan_limit",
                 intermediateHeadSequence: outcome.intermediateHeadSequence,
@@ -265,14 +308,16 @@ export async function processExpiredOffers(options = {}, db) {
           await dispatchContinuationTask(eventId);
         } else if (result.action === "rolled_over") rolledOverCount++;
         else if (result.action === "queue_exhausted") exhaustedCount++;
-        else if (result.action === "deferred_frozen") deferredKickoffCount++;
+        else if (result.action === "deferred_frozen" || result.action === "deferred_cancellation_reconciliation") deferredKickoffCount++;
+        else if (result.action === "expired_post_kickoff") expiredPostKickoffCount++;
       } catch (slotErr) {
         console.error(`[processExpiredOffers] Failed processing slot ${eventId}_${slotSeq}:`, slotErr);
       }
     }
 
     residualLimit -= snapshot.docs.length;
-    if (snapshot.docs.length < residualLimit) {
+    if (snapshot.docs.length < pageLimit) {
+      shortPageEncountered = true;
       break;
     }
   }
@@ -289,7 +334,7 @@ export async function processExpiredOffers(options = {}, db) {
         return; // Lease lost or stolen
       }
 
-      const shouldResetCursor = totalProcessed < BATCH_LIMIT || !lastEvaluatedDoc;
+      const shouldResetCursor = shortPageEncountered || totalProcessed < BATCH_LIMIT || !lastEvaluatedDoc;
       const updatedCursorExpires = shouldResetCursor ? null : (lastEvaluatedDoc.data().offerExpiresAt || null);
       const updatedCursorPath = shouldResetCursor ? null : lastEvaluatedDoc.ref.path;
       const nextCycle = shouldResetCursor ? cycleSequence + 1 : cycleSequence;
@@ -313,6 +358,57 @@ export async function processExpiredOffers(options = {}, db) {
     rolledOverCount,
     exhaustedCount,
     deferredKickoffCount,
+    expiredPostKickoffCount,
     wrapArounds,
+  };
+}
+
+/**
+ * processPendingCancellationReconciliations
+ * Scheduled sweeper durable backstop for pending cancellation reconciliations.
+ * Discovers and progresses reconciliations stuck in pending, in_progress, or auditing states.
+ *
+ * @param {object} [options]
+ * @param {number} [options.limit=25]
+ * @param {FirebaseFirestore.Firestore} [db]
+ * @returns {Promise<object>}
+ */
+export async function processPendingCancellationReconciliations(options = {}, db) {
+  const firestore = (db && (db.runTransaction || db.collection))
+    ? db
+    : (options && (options.runTransaction || options.collection))
+    ? options
+    : (options && options.adminDb)
+    ? options.adminDb
+    : getAdminDb();
+
+  const queryLimit = options.limit || 25;
+  const snapshot = await firestore
+    .collection("eventCancellationReconciliations")
+    .where("status", "in", ["pending", "in_progress", "auditing"])
+    .limit(queryLimit)
+    .get();
+
+  const results = [];
+  for (const doc of snapshot.docs) {
+    const data = doc.data() || {};
+    const eventId = doc.id;
+    const cycleId = data.cycleId;
+    try {
+      const outcome = await reconcileCancelledEvent(eventId, {
+        adminDb: firestore,
+        expectedCycleId: cycleId,
+      });
+      results.push({ eventId, cycleId, status: outcome.status, success: true });
+    } catch (err) {
+      console.error(`[processPendingCancellationReconciliations] Error on event ${eventId}:`, err);
+      results.push({ eventId, cycleId, error: err.message, success: false });
+    }
+  }
+
+  return {
+    success: true,
+    processedCount: results.length,
+    results,
   };
 }

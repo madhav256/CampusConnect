@@ -26,6 +26,7 @@ import { dispatchContinuationTask } from "./taskDispatcher.js";
 import {
   ensureCappedEventCancelledReconciled as handleEnsureCappedEventCancelledReconciled,
   reconcileCancelledEvent as handleReconcileCancelledEvent,
+  handleDeliveryCompletedAttestCohort,
 } from "./cancellationReconciler.js";
 
 // ============================================================================
@@ -175,6 +176,20 @@ export const onEventCancelledReconcileWaitlist = onDocumentWritten(
   }
 );
 
+/**
+ * Milestone 25.2 Fix: Document written trigger on eventNotificationDeliveries.
+ * Initiates authoritative reconciliation and delivery attestation upon completion.
+ */
+export const onDeliveryCompletedAttestCohort = onDocumentWritten(
+  {
+    document: "eventNotificationDeliveries/{eventId}",
+    retry: true,
+  },
+  async (event) => {
+    return await handleDeliveryCompletedAttestCohort(event, getAdminDb());
+  }
+);
+
 // ============================================================================
 // 3. Core Module Re-Exports (For programmatic & unit test access)
 // ============================================================================
@@ -194,4 +209,5 @@ export {
   handleProcessContinuations,
   handleEnsureCappedEventCancelledReconciled,
   handleReconcileCancelledEvent,
+  handleDeliveryCompletedAttestCohort,
 };

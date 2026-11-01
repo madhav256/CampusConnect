@@ -109,6 +109,12 @@ export function normalizeDeliveryLedger(idOrDoc, maybeData) {
     checkpointVersion: typeof data.checkpointVersion === "number" ? data.checkpointVersion : 0,
     lastProcessedRsvpId: data.lastProcessedRsvpId || null,
     processedCount: typeof data.processedCount === "number" ? data.processedCount : 0,
+    cohortAttestedCycleId: data.cohortAttestedCycleId || null,
+    attestedRecipientCount: typeof data.attestedRecipientCount === "number" ? data.attestedRecipientCount : null,
+    cohortProofDigest: data.cohortProofDigest || null,
+    lastChunkChainHash: data.lastChunkChainHash || null,
+    completedAt: normalizeTimestamp(data.completedAt),
+    cohortAttestedAt: normalizeTimestamp(data.cohortAttestedAt),
     createdAt: normalizeTimestamp(data.createdAt),
     updatedAt: normalizeTimestamp(data.updatedAt),
   };

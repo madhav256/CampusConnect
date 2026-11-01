@@ -38,6 +38,7 @@ import {
   resumeCancellationDelivery,
   subscribeToDeliveryLedger,
 } from "../services/eventNotificationDeliveryService.js";
+import { ensureCappedEventCancelledReconciled } from "../services/eventWaitlistService.js";
 
 /**
  * Hook providing authority resolution, campus tenant parity, reactive lifecycle permissions,
@@ -370,6 +371,20 @@ export function useEventManagement(event, explicitUser = null, explicitCampusId 
         await deliverCancellationNotifications(targetEventId, {
           eventTitle: event.title,
         });
+
+        // M25.2 Hardening: Client-side follow-up attestation attempt for capped events.
+        // Fails safely: If this call fails or errors, delivery itself is still complete and
+        // the server-side trigger on eventNotificationDeliveries will perform the authoritative attestation.
+        if (isCappedEvent(event) || Boolean(event?.cancellationCycleId) || event?.registrationType === "capped") {
+          try {
+            await ensureCappedEventCancelledReconciled(targetEventId);
+          } catch (attestErr) {
+            console.warn(
+              "Client follow-up attestation call deferred to server trigger:",
+              attestErr
+            );
+          }
+        }
       } catch (delivErr) {
         console.error("Cancellation notification delivery interrupted:", delivErr);
         if (isMountedRef.current && activeEventIdRef.current === targetEventId) {
@@ -401,6 +416,19 @@ export function useEventManagement(event, explicitUser = null, explicitCampusId 
         const result = await resumeCancellationDelivery(targetEventId, {
           eventTitle: event.title,
         });
+
+        // M25.2 Hardening: Client-side follow-up attestation attempt upon delivery resumption.
+        if (isCappedEvent(event) || Boolean(event?.cancellationCycleId) || event?.registrationType === "capped") {
+          try {
+            await ensureCappedEventCancelledReconciled(targetEventId);
+          } catch (attestErr) {
+            console.warn(
+              "Client follow-up attestation on resume deferred to server trigger:",
+              attestErr
+            );
+          }
+        }
+
         return result;
       } catch (err) {
         console.error("Failed to resume delivery:", err);

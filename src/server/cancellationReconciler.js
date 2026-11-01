@@ -386,6 +386,22 @@ export async function attestActiveCycleDeliveryCompletion(eventId, cycleId, opti
     throw new Error("Cannot attest delivery: delivery ledger status is not completed");
   }
 
+  if (delivery.cycleId && delivery.cycleId !== cycleId) {
+    throw new Error(
+      `Cannot attest delivery: delivery ledger cycleId (${delivery.cycleId}) does not match expected cycleId (${cycleId})`
+    );
+  }
+
+  if (delivery.cohortAttestedCycleId === cycleId) {
+    return {
+      success: true,
+      alreadyAttested: true,
+      cohortAttestedCycleId: cycleId,
+      attestedRecipientCount: delivery.attestedRecipientCount,
+      cohortProofDigest: delivery.cohortProofDigest,
+    };
+  }
+
   const rsvpsSnap = await db
     .collection("eventRsvps")
     .where("eventId", "==", eventId)
@@ -464,13 +480,141 @@ export async function ensureCappedEventCancelledReconciled(data, context, db) {
   // If delivery ledger exists and completed, perform attestation if needed
   const deliveryRef = firestore.collection("eventNotificationDeliveries").doc(eventId);
   const deliverySnap = await deliveryRef.get();
-  if (deliverySnap.exists && deliverySnap.data().status === "completed" && !deliverySnap.data().cohortAttestedCycleId) {
+  if (
+    deliverySnap.exists &&
+    deliverySnap.data().status === "completed" &&
+    (!deliverySnap.data().cycleId || deliverySnap.data().cycleId === cycleId) &&
+    !deliverySnap.data().cohortAttestedCycleId
+  ) {
     await attestActiveCycleDeliveryCompletion(eventId, cycleId, { adminDb: firestore });
   }
 
   return {
     success: true,
     status: reconResult.status,
+    reconciliation: reconResult,
+  };
+}
+
+/**
+ * Milestone 25.2 Fix: Document written trigger handler for eventNotificationDeliveries/{eventId}.
+ * When a delivery ledger transitions to "completed" for an active cancellation cycle
+ * on a capped event, triggers authoritative waitlist reconciliation and delivery cohort attestation.
+ *
+ * @param {object} event - CloudEvent / Change event with { params: { eventId }, data: { before, after } }
+ * @param {FirebaseFirestore.Firestore} db - Admin Firestore instance
+ * @returns {Promise<object|null>} Outcome descriptor or null if ignored
+ */
+export async function handleDeliveryCompletedAttestCohort(event, db) {
+  const eventId = event?.params?.eventId;
+  if (!eventId || typeof eventId !== "string") {
+    return null;
+  }
+
+  const afterSnap = event?.data?.after;
+  if (!afterSnap || !afterSnap.exists) {
+    return null;
+  }
+
+  const afterData = afterSnap.data() || {};
+  if (afterData.status !== "completed") {
+    return null;
+  }
+
+  // Prevent infinite trigger loop: If cohortAttestedCycleId is already present on this document,
+  // attestation has already been recorded. Do not re-attest or loop!
+  if (afterData.cohortAttestedCycleId) {
+    return null;
+  }
+
+  const beforeSnap = event?.data?.before;
+  const beforeData = beforeSnap?.exists ? beforeSnap.data() : null;
+  if (beforeData?.cohortAttestedCycleId) {
+    return null;
+  }
+
+  const firestore = db || (event?.context && event.context.firestore);
+  if (!firestore) {
+    throw new Error("handleDeliveryCompletedAttestCohort requires Firestore db");
+  }
+
+  // Authoritative re-read: Never rely solely on event payload
+  const deliveryRef = firestore.collection("eventNotificationDeliveries").doc(eventId);
+  const liveDeliverySnap = await deliveryRef.get();
+  if (!liveDeliverySnap.exists) {
+    return null;
+  }
+
+  const liveDelivery = liveDeliverySnap.data() || {};
+  if (liveDelivery.status !== "completed") {
+    return null;
+  }
+
+  if (liveDelivery.cohortAttestedCycleId) {
+    return {
+      status: "already_attested",
+      cycleId: liveDelivery.cohortAttestedCycleId,
+    };
+  }
+
+  const deliveryCycleId = liveDelivery.cycleId;
+  if (!isValidCycleId(deliveryCycleId)) {
+    console.warn(`[onDeliveryCompletedAttestCohort] Invalid cycleId "${deliveryCycleId}" on event ${eventId}`);
+    return { status: "invalid_delivery_cycle", cycleId: deliveryCycleId };
+  }
+
+  // Authoritative check on parent event
+  const eventRef = firestore.collection("events").doc(eventId);
+  const liveEventSnap = await eventRef.get();
+  if (!liveEventSnap.exists) {
+    console.warn(`[onDeliveryCompletedAttestCohort] Parent event ${eventId} not found`);
+    return { status: "event_not_found" };
+  }
+
+  const liveEvent = liveEventSnap.data() || {};
+  if (liveEvent.status !== "cancelled") {
+    console.warn(`[onDeliveryCompletedAttestCohort] Parent event ${eventId} is ${liveEvent.status}; skipping attestation.`);
+    return { status: "event_not_cancelled", eventStatus: liveEvent.status };
+  }
+
+  // Check if event is capped or has an active cancellation cycle
+  const capRef = firestore.collection("eventCapacities").doc(eventId);
+  const capSnap = await capRef.get();
+  const isCapped = Boolean(
+    capSnap.exists ||
+    liveEvent.cancellationCycleId ||
+    liveEvent.capacity != null ||
+    liveEvent.registrationType === "capped"
+  );
+
+  if (!isCapped && !liveEvent.cancellationCycleId) {
+    return { status: "uncapped_event_skipped" };
+  }
+
+  // Stale cycle protection: Delivery cycle must match active cancellation cycle
+  const activeCycleId = liveEvent.cancellationCycleId;
+  if (activeCycleId && deliveryCycleId !== activeCycleId) {
+    console.warn(
+      `[onDeliveryCompletedAttestCohort] Stale delivery cycle "${deliveryCycleId}" does not match active cancellation cycle "${activeCycleId}" on event ${eventId}`
+    );
+    return {
+      status: "stale_cycle_rejected",
+      deliveryCycleId,
+      activeCycleId,
+    };
+  }
+
+  // Reconcile and attest through authoritative implementation
+  const reconResult = await ensureCappedEventCancelledReconciled(
+    { eventId },
+    null,
+    firestore
+  );
+
+  return {
+    status: "attestation_completed",
+    eventId,
+    cycleId: activeCycleId || deliveryCycleId,
     reconciliation: reconResult,
   };
 }

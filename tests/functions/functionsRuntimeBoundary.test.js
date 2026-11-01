@@ -20,6 +20,7 @@ import {
   processWaitlistContinuations,
   processWaitlistContinuationTask,
   deliverWaitlistOfferNotification,
+  onDeliveryCompletedAttestCohort,
 } from "../../src/server/index.js";
 import {
   setTaskEnqueuer,
@@ -100,6 +101,19 @@ describe("Milestone 24.3: Firebase Functions Runtime Boundary & Endpoint Discove
       expect(deliverWaitlistOfferNotification.__endpoint.eventTrigger.eventFilterPathPatterns?.document).toBe(
         "eventWaitlistOutbox/{outboxId}"
       );
+    });
+
+    it("exposes onDeliveryCompletedAttestCohort as Firestore onDocumentWritten eventTrigger with retry enabled", () => {
+      expect(onDeliveryCompletedAttestCohort.__endpoint).toBeDefined();
+      expect(onDeliveryCompletedAttestCohort.__endpoint.platform).toBe("gcfv2");
+      expect(onDeliveryCompletedAttestCohort.__endpoint.eventTrigger).toBeDefined();
+      expect(onDeliveryCompletedAttestCohort.__endpoint.eventTrigger.eventType).toBe(
+        "google.cloud.firestore.document.v1.written"
+      );
+      expect(onDeliveryCompletedAttestCohort.__endpoint.eventTrigger.eventFilterPathPatterns?.document).toBe(
+        "eventNotificationDeliveries/{eventId}"
+      );
+      expect(onDeliveryCompletedAttestCohort.__endpoint.eventTrigger.retry).toBe(true);
     });
   });
 

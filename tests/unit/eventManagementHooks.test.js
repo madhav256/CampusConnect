@@ -20,6 +20,12 @@ const mocks = vi.hoisted(() => ({
   deliverCancellationNotifications: vi.fn().mockResolvedValue({ status: "completed" }),
   resumeCancellationDelivery: vi.fn().mockResolvedValue({ status: "completed" }),
   subscribeToDeliveryLedger: vi.fn(() => () => {}),
+  ensureCappedEventCancelledReconciled: vi.fn().mockResolvedValue({ status: "attestation_completed" }),
+  eventCancellationReconciliationDocRef: vi.fn(() => ({ id: "mock-recon-ref" })),
+}));
+
+vi.mock("firebase/firestore", () => ({
+  onSnapshot: vi.fn(() => () => {}),
 }));
 
 vi.mock("../../src/hooks/useAuth.js", () => ({
@@ -43,6 +49,7 @@ vi.mock("../../src/services/eventService.js", async (importOriginal) => {
     cancelEvent: mocks.cancelEvent,
     republishEvent: mocks.republishEvent,
     deleteEvent: mocks.deleteEvent,
+    eventCancellationReconciliationDocRef: mocks.eventCancellationReconciliationDocRef,
   };
 });
 
@@ -55,6 +62,10 @@ vi.mock("../../src/services/eventNotificationDeliveryService.js", async (importO
     subscribeToDeliveryLedger: mocks.subscribeToDeliveryLedger,
   };
 });
+
+vi.mock("../../src/services/eventWaitlistService.js", () => ({
+  ensureCappedEventCancelledReconciled: mocks.ensureCappedEventCancelledReconciled,
+}));
 
 import { useEventManagement } from "../../src/hooks/useEventManagement.js";
 
@@ -893,6 +904,7 @@ describe("Milestone 22 — Unit 22.3: Event Management Hooks", () => {
     beforeEach(() => {
       mocks.deliverCancellationNotifications.mockClear();
       mocks.resumeCancellationDelivery.mockClear();
+      mocks.ensureCappedEventCancelledReconciled.mockClear();
     });
 
     it("triggers deliverCancellationNotifications after cancelEvent commits successfully", async () => {
@@ -984,6 +996,93 @@ describe("Milestone 22 — Unit 22.3: Event Management Hooks", () => {
 
       expect(result.current.deliveryError).toBe("Checkpoint CAS mismatch");
       expect(result.current.mutationError).toBeNull();
+    });
+
+    it("triggers ensureCappedEventCancelledReconciled follow-up after deliverCancellationNotifications completes on capped event", async () => {
+      mocks.cancelEvent.mockResolvedValueOnce({ status: "cancelled" });
+      mocks.deliverCancellationNotifications.mockResolvedValueOnce({
+        status: "completed",
+        processedCount: 10,
+      });
+
+      const event = buildEvent({
+        id: "test-event-capped-attest",
+        title: "Capped Seminar",
+        capacity: 50,
+        registrationType: "capped",
+      });
+      const { result } = renderHook(() => useEventManagement(event));
+
+      await act(async () => {
+        await result.current.cancelCurrentEvent();
+      });
+
+      expect(mocks.deliverCancellationNotifications).toHaveBeenCalledWith(
+        "test-event-capped-attest",
+        { eventTitle: "Capped Seminar" }
+      );
+      expect(mocks.ensureCappedEventCancelledReconciled).toHaveBeenCalledWith(
+        "test-event-capped-attest"
+      );
+      expect(result.current.mutationError).toBeNull();
+      expect(result.current.deliveryError).toBeNull();
+    });
+
+    it("gracefully catches failure in ensureCappedEventCancelledReconciled without failing cancellation or delivery", async () => {
+      mocks.cancelEvent.mockResolvedValueOnce({ status: "cancelled" });
+      mocks.deliverCancellationNotifications.mockResolvedValueOnce({
+        status: "completed",
+        processedCount: 10,
+      });
+      mocks.ensureCappedEventCancelledReconciled.mockRejectedValueOnce(
+        new Error("Network timeout contacting callable")
+      );
+
+      const event = buildEvent({
+        id: "test-event-capped-fail-reconcile",
+        title: "Capped Seminar",
+        capacity: 50,
+      });
+      const { result } = renderHook(() => useEventManagement(event));
+
+      await act(async () => {
+        await result.current.cancelCurrentEvent();
+      });
+
+      // Cancellation and delivery succeeded, so both errors should remain null
+      expect(result.current.mutationError).toBeNull();
+      expect(result.current.deliveryError).toBeNull();
+      expect(mocks.ensureCappedEventCancelledReconciled).toHaveBeenCalledWith(
+        "test-event-capped-fail-reconcile"
+      );
+    });
+
+    it("triggers ensureCappedEventCancelledReconciled follow-up after resumeDelivery completes on capped event", async () => {
+      mocks.resumeCancellationDelivery.mockResolvedValueOnce({
+        status: "completed",
+        processedCount: 4,
+      });
+
+      const event = buildEvent({
+        id: "test-event-capped-resume-attest",
+        title: "Capped Seminar",
+        capacity: 50,
+        status: "cancelled",
+      });
+      const { result } = renderHook(() => useEventManagement(event));
+
+      await act(async () => {
+        await result.current.resumeDelivery();
+      });
+
+      expect(mocks.resumeCancellationDelivery).toHaveBeenCalledWith(
+        "test-event-capped-resume-attest",
+        { eventTitle: "Capped Seminar" }
+      );
+      expect(mocks.ensureCappedEventCancelledReconciled).toHaveBeenCalledWith(
+        "test-event-capped-resume-attest"
+      );
+      expect(result.current.deliveryError).toBeNull();
     });
   });
 });

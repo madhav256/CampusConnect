@@ -7,12 +7,15 @@ test.describe("Milestone 17 — Unit 17.2: Discover Search & Navigation", () => 
     await loginAs(page, E2E_USERS.studentA);
   });
 
-  test("Test A: displays initial prompt and respects minimum 2-character query guard", async ({ page }) => {
+  test("Test A: browses classmates and respects minimum 2-character query guard", async ({ page }) => {
     await page.goto("/discover");
     await expect(page.getByRole("heading", { name: "Discover Students" })).toBeVisible();
 
-    // Verify initial empty state prompt (< 2 characters)
-    await expect(page.getByRole("heading", { name: "Find Your Classmates" })).toBeVisible();
+    // Browse available campus profiles without a search.
+    await expect(page.getByRole("heading", { name: "Campus directory" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Jordan Taylor" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Casey Morgan" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Rohan Varma" })).toHaveCount(0);
 
     // Type 1 character into search box
     const searchInput = page.getByRole("textbox", { name: "Search students" });
@@ -20,6 +23,24 @@ test.describe("Milestone 17 — Unit 17.2: Discover Search & Navigation", () => 
 
     // Verify prompt remains visible because minimum query length is 2
     await expect(page.getByRole("heading", { name: "Find Your Classmates" })).toBeVisible();
+  });
+
+  test("combines department and year filters, clears them, and stays campus scoped", async ({ page }) => {
+    await page.goto("/discover");
+    await expect(page.getByRole("heading", { name: "Jordan Taylor" })).toBeVisible();
+    await page.getByLabel("Department", { exact: true }).selectOption("Design");
+    await expect(page.getByRole("heading", { name: "Jordan Taylor" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Casey Morgan" })).toHaveCount(0);
+    await page.getByLabel("Academic year").selectOption("Senior");
+    await expect(page.getByRole("heading", { name: "No students found" })).toBeVisible();
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page.getByRole("heading", { name: "Casey Morgan" })).toBeVisible();
+    await page.getByLabel("Academic year").selectOption("Junior");
+    await page.getByRole("textbox", { name: "Search students" }).fill("Figma");
+    await expect(page.getByRole("heading", { name: "Jordan Taylor" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Rohan Varma" })).toHaveCount(0);
+    await page.getByRole("textbox", { name: "Search students" }).fill("Python");
+    await expect(page.getByRole("heading", { name: "No students found" })).toBeVisible();
   });
 
   test("Test B: searches students by department name", async ({ page }) => {
@@ -30,7 +51,7 @@ test.describe("Milestone 17 — Unit 17.2: Discover Search & Navigation", () => 
 
     // Wait for 300ms debounce and Firestore query to render Jordan Taylor's card
     await expect(page.getByRole("heading", { name: "Jordan Taylor" })).toBeVisible();
-    await expect(page.getByText("Design", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Casey Morgan" })).toHaveCount(0);
   });
 
   test("Test C: searches students by specific skill", async ({ page }) => {

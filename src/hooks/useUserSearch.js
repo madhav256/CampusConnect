@@ -1,91 +1,63 @@
 import { useState, useEffect, useCallback } from "react";
 import { fetchAllUsers } from "../services/userService";
 
+export const DIRECTORY_LIMIT = 100;
+
 export function useUserSearch(searchTerm = "", options = {}) {
   const campusId = typeof options === "string" ? options : options?.campusId || null;
   const [debouncedTerm, setDebouncedTerm] = useState(searchTerm);
   const [retryTrigger, setRetryTrigger] = useState(0);
-  const [searchResults, setSearchResults] = useState({
-    term: "",
-    users: [],
-    loading: false,
-    error: null,
-  });
+  const [scope, setScope] = useState(() => ({ campusId }));
+  const [directory, setDirectory] = useState(null);
 
-  // Debounce search input by 300ms
+  // A → B → A must not reuse the previous A request or results.
+  if (scope.campusId !== campusId) {
+    setScope({ campusId });
+  }
+
   useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedTerm(searchTerm);
-    }, 300);
-
-    return () => {
-      clearTimeout(handler);
-    };
+    const timer = setTimeout(() => setDebouncedTerm(searchTerm), 300);
+    return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  const trimmed = debouncedTerm.trim();
-  const isQueryValid = trimmed.length >= 2;
+  const retry = useCallback(() => setRetryTrigger((prev) => prev + 1), []);
 
-  const retry = useCallback(() => {
-    setSearchResults({
-      term: "",
-      users: [],
-      loading: true,
-      error: null,
-    });
-    setRetryTrigger((prev) => prev + 1);
-  }, []);
+  // Legacy profiles retain the previous search-only behavior.
+  const enabled = Boolean(campusId) || debouncedTerm.trim().length >= 2;
 
+  // One bounded directory read for this mounted campus, not one per keystroke.
   useEffect(() => {
-    if (!isQueryValid) {
-      return;
-    }
-
-    let isMounted = true;
-
-    fetchAllUsers(100, { campusId })
-      .then((allUsers) => {
-        if (!isMounted) return;
-
-        const term = trimmed.toLowerCase();
-        const matched = allUsers
-          .filter((user) => {
-            const nameMatch = user.displayName?.toLowerCase().includes(term);
-            const deptMatch = user.department?.toLowerCase().includes(term);
-            const yearMatch = user.year?.toLowerCase().includes(term);
-            const skillsMatch =
-              Array.isArray(user.skills) &&
-              user.skills.some((skill) => skill.toLowerCase().includes(term));
-
-            return Boolean(nameMatch || deptMatch || yearMatch || skillsMatch);
-          });
-
-        setSearchResults({
-          term: trimmed,
-          users: matched,
-          loading: false,
-          error: null,
-        });
+    if (!enabled) return;
+    let active = true;
+    fetchAllUsers(DIRECTORY_LIMIT, { campusId: scope.campusId })
+      .then((users) => {
+        if (active) setDirectory({ scope, retryTrigger, users, error: null });
       })
       .catch((err) => {
-        if (!isMounted) return;
-        setSearchResults({
-          term: trimmed,
-          users: [],
-          loading: false,
-          error: err.message || "Failed to search students. Please try again.",
+        if (active) setDirectory({
+          scope, retryTrigger, users: [],
+          error: err.message || "Failed to load students. Please try again.",
         });
       });
+    return () => { active = false; };
+  }, [scope, retryTrigger, enabled]);
 
-    return () => {
-      isMounted = false;
-    };
-  }, [trimmed, isQueryValid, retryTrigger, campusId]);
+  const isCurrent = directory?.scope === scope && scope.campusId === campusId
+    && directory.retryTrigger === retryTrigger;
+  const students = enabled && isCurrent ? directory.users : [];
+  const term = debouncedTerm.trim().toLowerCase();
+  const pendingSearch = searchTerm.trim() !== debouncedTerm.trim();
+  const results = pendingSearch || term.length === 1 ? [] : students.filter((user) =>
+    !term || [user.displayName, user.department, user.year, ...(Array.isArray(user.skills) ? user.skills : [])]
+      .some((value) => typeof value === "string" && value.toLowerCase().includes(term))
+  );
 
-  const isCurrentTerm = searchResults.term === trimmed;
-  const results = isQueryValid && isCurrentTerm ? searchResults.users : [];
-  const isLoading = isQueryValid && (!isCurrentTerm || searchResults.loading);
-  const error = isQueryValid && isCurrentTerm ? searchResults.error : null;
-
-  return { results, isLoading, error, debouncedTerm, retry };
+  return {
+    results,
+    students,
+    isLoading: (enabled && !isCurrent) || pendingSearch,
+    error: enabled && isCurrent ? directory.error : null,
+    debouncedTerm,
+    retry,
+  };
 }

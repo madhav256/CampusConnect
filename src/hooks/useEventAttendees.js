@@ -4,7 +4,8 @@
  * Hook to retrieve and subscribe to event attendees (Q3).
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "./useAuth.js";
 import { useOptionalCampus } from "./useCampus.js";
 import { subscribeToEventAttendees } from "../services/eventRsvpService.js";
 
@@ -21,24 +22,28 @@ import { subscribeToEventAttendees } from "../services/eventRsvpService.js";
  *   hasMore: boolean,
  *   isLoading: boolean,
  *   error: string|null,
+ *   retry: () => void,
  * }}
  */
 export function useEventAttendees(eventId, options = {}) {
   const campusCtx = useOptionalCampus();
+  const { user } = useAuth() || {};
+  const uid = user?.uid || null;
   const campusId = options?.campusId || campusCtx?.campusId || null;
   const enabled = options?.enabled !== false;
   const limit = options?.limit || 51;
 
-  const shouldFetch = Boolean(enabled && eventId && campusId);
+  const shouldFetch = Boolean(enabled && eventId && campusId && uid);
 
   const [attendees, setAttendees] = useState([]);
   const [count, setCount] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(shouldFetch);
   const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
 
   // Synchronously reset state during render when dependencies change
-  const optionsKey = `${eventId || ""}_${campusId || ""}_${enabled}_${limit}`;
+  const optionsKey = JSON.stringify([eventId, campusId, uid, enabled, limit, attempt]);
   const [prevKey, setPrevKey] = useState(optionsKey);
   if (optionsKey !== prevKey) {
     setPrevKey(optionsKey);
@@ -49,8 +54,10 @@ export function useEventAttendees(eventId, options = {}) {
     setError(null);
   }
 
+  const retry = useCallback(() => setAttempt((previous) => previous + 1), []);
+
   useEffect(() => {
-    if (!enabled || !eventId || !campusId) {
+    if (!shouldFetch) {
       return;
     }
 
@@ -64,11 +71,15 @@ export function useEventAttendees(eventId, options = {}) {
           setAttendees(nextAttendees || []);
           setCount(nextCount ?? 0);
           setHasMore(Boolean(nextHasMore));
+          setError(null);
           setIsLoading(false);
         }
       },
       (err) => {
         if (isSubscribed) {
+          setAttendees([]);
+          setCount(0);
+          setHasMore(false);
           setError(err?.message || "Failed to load event attendees.");
           setIsLoading(false);
         }
@@ -82,7 +93,7 @@ export function useEventAttendees(eventId, options = {}) {
         unsubscribe();
       }
     };
-  }, [eventId, campusId, enabled, limit]);
+  }, [eventId, campusId, uid, shouldFetch, limit, attempt]);
 
   return {
     attendees,
@@ -90,5 +101,6 @@ export function useEventAttendees(eventId, options = {}) {
     hasMore,
     isLoading,
     error,
+    retry,
   };
 }

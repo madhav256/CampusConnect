@@ -263,6 +263,69 @@ describe("Milestone 19 — Unit 19.8: Community Moderation UI", () => {
       );
     });
 
+    it("combines name, role and status filters and clears them", () => {
+      const members = mockMembers.map((member, index) => ({
+        ...member, displayName: ["Alex Chen", "Alex Morgan", "Blair Singh", "Blair Jones"][index],
+      }));
+      const { result } = renderComponent(CommunityModerationPanel, { members, isModerator: true, isAdmin: true });
+      const query = () => findInReactTree(result.current, (el) => el.type === "input" && el.props.type === "search");
+      act(() => query().props.onChange({ target: { value: " BLAIR " } }));
+      expect(findByTestId(result.current, "moderation-member-row-user-admin")).toBeNull();
+      expect(findByTestId(result.current, "moderation-member-row-user-regular")).not.toBeNull();
+      const status = () => findInReactTree(result.current, (el) => el.type === "select" &&
+        el.props.children.some((child) => child.props.value === "removed"));
+      act(() => status().props.onChange({ target: { value: "removed" } }));
+      expect(findByTestId(result.current, "moderation-member-row-user-regular")).toBeNull();
+      expect(findByTestId(result.current, "moderation-member-row-user-removed")).not.toBeNull();
+      const role = () => findInReactTree(result.current, (el) => el.type === "select" &&
+        el.props.children.some((child) => child.props.value === "moderator"));
+      act(() => role().props.onChange({ target: { value: "moderator" } }));
+      expect(findByTestId(result.current, "moderation-no-matches")).not.toBeNull();
+      act(() => findInReactTree(result.current, (el) => el.props?.children === "Clear filters").props.onClick());
+      expect(findByTestId(result.current, "moderation-member-row-user-admin")).not.toBeNull();
+      expect(findByTestId(result.current, "moderation-member-row-user-removed")).not.toBeNull();
+    });
+
+    it("limits rendered rows and searches beyond the visible page", () => {
+      const members = Array.from({length: 14}, (_, i) => ({
+        id: String(i), userId: String(i), displayName: `Student ${i}`, role: "member", status: "active",
+      }));
+      const { result } = renderComponent(CommunityModerationPanel, { members, isModerator: true });
+      expect(findByTestId(result.current, "moderation-member-row-12")).toBeNull();
+      act(() => findInReactTree(result.current, (el) => el.props?.children === "Show more members").props.onClick());
+      expect(findByTestId(result.current, "moderation-member-row-13")).not.toBeNull();
+      act(() => findInReactTree(result.current, (el) => el.type === "input").props.onChange({ target: {value: "Student 13"} }));
+      expect(findByTestId(result.current, "moderation-member-row-13")).not.toBeNull();
+      expect(findByTestId(result.current, "moderation-member-row-0")).toBeNull();
+    });
+
+    it("shows a load failure instead of stale actionable rows, and allows retry", () => {
+      const onRetry = vi.fn();
+      const { result } = renderComponent(CommunityModerationPanel, {
+        members: mockMembers, isModerator: true, isAdmin: true, rosterError: "offline", onRetry,
+      });
+      expect(findByTestId(result.current, "promote-moderator-user-regular")).toBeNull();
+      findInReactTree(result.current, (el) => el.props?.children === "Retry member list").props.onClick();
+      expect(onRetry).toHaveBeenCalledOnce();
+    });
+
+    it("disables every action during an update and prevents concurrent mutations", async () => {
+      let finish;
+      const onUpdateRole = vi.fn(() => new Promise((resolve) => { finish = resolve; }));
+      const onUpdateStatus = vi.fn();
+      const { result } = renderComponent(CommunityModerationPanel, {
+        members: mockMembers, isModerator: true, isAdmin: true, onUpdateRole, onUpdateStatus,
+      });
+      const remove = findByTestId(result.current, "remove-member-user-regular");
+      const request = findByTestId(result.current, "promote-moderator-user-regular").props.onClick();
+      expect(findByTestId(result.current, "restore-member-user-removed").props.disabled).toBe(true);
+      await remove.props.onClick();
+      expect(onUpdateStatus).not.toHaveBeenCalled();
+      finish();
+      await request;
+      expect(findByTestId(result.current, "restore-member-user-removed").props.disabled).toBe(false);
+    });
+
     it("displays empty state when members list is empty", () => {
       const { result } = renderComponent(CommunityModerationPanel, {
         community: COMMUNITY_APEX_AI,

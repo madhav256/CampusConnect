@@ -141,6 +141,30 @@ test.describe("Milestone 19 — Unit 19.7: Community Discovery & Feed Interactio
     await expect(page.locator("[data-testid='promote-moderator-e2e-student-b']")).toBeVisible();
   });
 
+  test("Admin searches and filters the existing roster on mobile without clipping actions", async ({ page }) => {
+    await loginAs(page, E2E_USERS.studentA);
+    await page.goto("/communities/apex-ai-club");
+    const panel = page.getByTestId("community-moderation-panel");
+    const member = panel.getByTestId(`moderation-member-row-${E2E_USERS.studentB.uid}`);
+    await expect(member).toContainText(E2E_USERS.studentB.displayName);
+    await panel.getByRole("searchbox", {name: "Search members"}).fill(E2E_USERS.studentB.displayName.toUpperCase());
+    await expect(member).toBeVisible();
+    await expect(panel.getByTestId(`moderation-member-row-${E2E_USERS.studentA.uid}`)).toHaveCount(0);
+    await panel.getByLabel("Role", { exact: true }).selectOption("moderator");
+    await expect(panel.getByTestId("moderation-no-matches")).toBeVisible();
+    await panel.getByRole("button", {name: "Clear filters"}).click();
+    await panel.getByLabel("Status", { exact: true }).selectOption("removed");
+    await expect(member).toHaveCount(0);
+    await panel.getByRole("button", {name: "Clear filters"}).click();
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      const bounds = await member.boundingBox();
+      const action = await member.getByTestId(`remove-member-${E2E_USERS.studentB.uid}`).boundingBox();
+      expect(action.x + action.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+    }
+  });
+
   test("Ordinary community member does not see moderation panel or post moderation on others' posts", async ({
     page,
   }) => {

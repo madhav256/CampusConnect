@@ -117,8 +117,9 @@ export default function CommunityDetail() {
           <div data-testid="community-detail-loading" className="space-y-6">
             <div className="h-6 w-36 animate-pulse rounded-md bg-stone-200" />
             <div className="h-72 w-full animate-pulse rounded-3xl bg-stone-200/80" />
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <div className="h-56 animate-pulse rounded-2xl bg-stone-200/70 lg:col-span-2" />
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]">
+              <div className="h-56 animate-pulse rounded-2xl bg-stone-200/70 sm:col-span-2 lg:col-span-1" />
+              <div className="h-56 animate-pulse rounded-2xl bg-stone-200/70" />
               <div className="h-56 animate-pulse rounded-2xl bg-stone-200/70" />
             </div>
           </div>
@@ -218,75 +219,69 @@ export default function CommunityDetail() {
             actionError={actionError}
           />
 
-          {/* Information & Content Grid */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            {/* About / Main Column */}
-            <div className="space-y-6 lg:col-span-2">
-              <Card data-testid="community-about-card" className="space-y-4">
-                <div className="flex items-center gap-2 border-b border-border-warm/60 pb-3">
-                  <Sparkles className="h-4 w-4 text-terracotta-600" aria-hidden="true" />
-                  <h2 className="font-serif text-lg font-bold text-ink">About this Community</h2>
+          {/* A single balanced information row on desktop; stacked on phones. */}
+          <div data-testid="community-summary-grid" className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <Card data-testid="community-about-card" className="min-w-0 space-y-4 sm:col-span-2 lg:col-span-1">
+              <div className="flex items-center gap-2 border-b border-border-warm/60 pb-3">
+                <Sparkles className="h-4 w-4 text-terracotta-600" aria-hidden="true" />
+                <h2 className="font-serif text-lg font-bold text-ink">About this Community</h2>
+              </div>
+
+              <p
+                data-testid="community-detail-description"
+                className="text-sm sm:text-base leading-relaxed text-ink-muted"
+              >
+                {community.description || "No full description provided for this community."}
+              </p>
+
+              <div className="border-t border-border-warm/60 pt-4 flex flex-wrap items-center gap-4 text-xs">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-medium text-ink">Category:</span>
+                  <CommunityCategoryBadge category={community.category} />
                 </div>
 
-                <p
-                  data-testid="community-detail-description"
-                  className="text-sm sm:text-base leading-relaxed text-ink-muted"
-                >
-                  {community.description || "No full description provided for this community."}
-                </p>
-
-                <div className="border-t border-border-warm/60 pt-4 flex flex-wrap items-center gap-4 text-xs">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-medium text-ink">Category:</span>
-                    <CommunityCategoryBadge category={community.category} />
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <Building2 className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-                    <span className="font-medium text-ink">Campus:</span>
-                    <span data-testid="community-detail-campus" className="text-stone-600 font-medium">
-                      {campusName}
-                    </span>
-                  </div>
+                <div className="flex items-center gap-1.5">
+                  <Building2 className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
+                  <span className="font-medium text-ink">Campus:</span>
+                  <span data-testid="community-detail-campus" className="text-stone-600 font-medium">
+                    {campusName}
+                  </span>
                 </div>
-              </Card>
-            </div>
+              </div>
+            </Card>
 
-            {/* Sidebar Column */}
-            <div className="space-y-6 lg:col-span-1">
-              {/* Statistics Card */}
-              <Card data-testid="community-stats-card" className="space-y-3">
-                <h2 className="font-serif text-base font-bold text-ink border-b border-border-warm/60 pb-2">
-                  Community Stats
-                </h2>
-                <button type="button" onClick={counts.refresh} disabled={counts.isLoading} data-testid="refresh-community-counts" className="text-xs text-terracotta-600 hover:underline disabled:opacity-50">{counts.isLoading ? "Loading counts…" : "Refresh counts"}</button>
-                <p className="text-xs text-ink-muted">Counts reflect the last refresh; — means unavailable.</p>
-                <div className="grid grid-cols-2 gap-4 text-center">
-                  <div className="rounded-xl bg-stone-50 p-3 border border-border-warm/60">
-                    <div
-                      data-testid="community-stat-members"
-                      className="font-serif text-2xl font-bold text-ink"
-                    >
-                      {stats.memberCount ?? "—"}
-                    </div>
-                    <div className="text-xs font-medium text-ink-muted">Members</div>
+            {/* Statistics Card */}
+            <Card data-testid="community-stats-card" className="min-w-0 space-y-3">
+              <h2 className="font-serif text-base font-bold text-ink border-b border-border-warm/60 pb-2">
+                Community Stats
+              </h2>
+              <button type="button" onClick={counts.refresh} disabled={counts.isLoading} data-testid="refresh-community-counts" className="text-xs text-terracotta-600 hover:underline disabled:opacity-50">{counts.isLoading ? "Loading counts…" : "Refresh counts"}</button>
+              <p className="text-xs text-ink-muted">Counts reflect the last refresh; — means unavailable.</p>
+              <div className="grid grid-cols-2 gap-2 text-center">
+                <div className="rounded-xl bg-stone-50 p-3 border border-border-warm/60">
+                  <div
+                    data-testid="community-stat-members"
+                    className="font-serif text-2xl font-bold text-ink"
+                  >
+                    {stats.memberCount ?? "—"}
                   </div>
-
-                  <div className="rounded-xl bg-stone-50 p-3 border border-border-warm/60">
-                    <div
-                      data-testid="community-stat-posts"
-                      className="font-serif text-2xl font-bold text-ink"
-                    >
-                      {stats.postCount ?? "—"}
-                    </div>
-                    <div className="text-xs font-medium text-ink-muted">Posts</div>
-                  </div>
+                  <div className="text-xs font-medium text-ink-muted">Members</div>
                 </div>
-              </Card>
 
-              {/* Members Preview Card */}
-              <CommunityMembersPreview members={members} />
-            </div>
+                <div className="rounded-xl bg-stone-50 p-3 border border-border-warm/60">
+                  <div
+                    data-testid="community-stat-posts"
+                    className="font-serif text-2xl font-bold text-ink"
+                  >
+                    {stats.postCount ?? "—"}
+                  </div>
+                  <div className="text-xs font-medium text-ink-muted">Posts</div>
+                </div>
+              </div>
+            </Card>
+
+            {/* Members Preview Card */}
+            <CommunityMembersPreview members={members} />
           </div>
 
           {/* Community Moderation Panel (Moderators & Admins Only) */}

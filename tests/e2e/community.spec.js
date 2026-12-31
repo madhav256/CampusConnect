@@ -58,6 +58,37 @@ test.describe("Milestone 19 — Unit 19.7: Community Discovery & Feed Interactio
     await expect(page.locator("#community-post-content")).toHaveValue("");
   });
 
+  test("Community summary uses a single desktop row and mobile header stays at the viewport top", async ({ page }) => {
+    await loginAs(page, E2E_USERS.studentA);
+    await page.setViewportSize({width:1440, height:960});
+    await page.goto("/communities/apex-ai-club");
+    const about = page.getByTestId("community-about-card");
+    const stats = page.getByTestId("community-stats-card");
+    const members = page.getByTestId("community-members-preview");
+    await expect(about).toBeVisible();
+    await expect(members).toBeVisible();
+    const [a,b,c] = await Promise.all([about.boundingBox(), stats.boundingBox(), members.boundingBox()]);
+    expect(Math.abs(a.y-b.y)).toBeLessThan(2);
+    expect(Math.abs(a.y-c.y)).toBeLessThan(2);
+    expect(b.x).toBeGreaterThan(a.x);
+    expect(c.x).toBeGreaterThan(b.x);
+    // No horizontal overflow at narrow phone, phone, or tablet sizes.
+    for (const width of [320,390,768,1024]) {
+      await page.setViewportSize({width,height:844});
+      await expect(page.getByRole("button",{name:"Toggle navigation menu"})).toBeVisible();
+      const header = page.locator("header").first();
+      expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      if (width < 640) {
+        const boxes = await Promise.all([about.boundingBox(), stats.boundingBox(), members.boundingBox()]);
+        expect(boxes[1].y).toBeGreaterThan(boxes[0].y + boxes[0].height - 1);
+        expect(boxes[2].y).toBeGreaterThan(boxes[1].y + boxes[1].height - 1);
+      }
+      await page.evaluate(() => window.scrollTo(0, 500));
+      await expect.poll(async () => Math.round((await header.boundingBox()).y)).toBe(0);
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+  });
+
   test("Non-member views community detail without posting capability", async ({ page }) => {
     // 1. Log in as studentC (student at Apex University, but NOT a member of Apex AI club)
     await loginAs(page, E2E_USERS.studentC);

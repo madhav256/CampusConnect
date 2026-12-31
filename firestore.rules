@@ -78,7 +78,11 @@ service cloud.firestore {
                exists(/databases/$(database)/documents/campuses/$(d.campusId))
              )) &&
              existsAfter(pubPath) &&
-             (d.isDiscoverable == true ? existsAfter(dirPath) : !existsAfter(dirPath));
+             getAfter(pubPath).data.get('campusId', null) == d.get('campusId', null) &&
+             (d.isDiscoverable == true ? (
+               existsAfter(dirPath) &&
+               getAfter(dirPath).data.get('campusId', null) == d.get('campusId', null)
+             ) : !existsAfter(dirPath));
     }
 
     function isValidPublicProfileSchema(userId) {
@@ -116,14 +120,15 @@ service cloud.firestore {
              dirDoc.data.department == data.department &&
              dirDoc.data.year == data.year &&
              dirDoc.data.skills == data.skills &&
-             (!('campusId' in data) || dirDoc.data.get('campusId', null) == data.campusId);
+             dirDoc.data.get('campusId', null) == data.get('campusId', null);
     }
 
     function isValidPublicProfileProjection(userId) {
       let userPath = /databases/$(database)/documents/users/$(userId);
       let dirPath = /databases/$(database)/documents/directoryIndex/$(userId);
       let userDoc = getAfter(userPath);
-      return userDoc != null && (
+      return userDoc != null &&
+        request.resource.data.get('campusId', null) == userDoc.data.get('campusId', null) && (
         userDoc.data.isDiscoverable == true ? (
           existsAfter(dirPath) &&
           isMatchingDirectoryProjection(dirPath, request.resource.data)
@@ -171,7 +176,8 @@ service cloud.firestore {
              request.resource.data.department == pubDoc.data.department &&
              request.resource.data.year == pubDoc.data.year &&
              request.resource.data.skills == pubDoc.data.skills &&
-             (!('campusId' in pubDoc.data) || request.resource.data.get('campusId', null) == pubDoc.data.campusId);
+             request.resource.data.get('campusId', null) == pubDoc.data.get('campusId', null) &&
+             request.resource.data.get('campusId', null) == userDoc.data.get('campusId', null);
     }
 
     function isValidCommunityPost(d) {

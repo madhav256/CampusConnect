@@ -165,9 +165,9 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the runtime flow and [FIRESTORE_SCHEM
 
 ### Prerequisites
 
-- Node.js 20 or newer.
+- Node.js 22 (matches the package engine and CI).
 - npm 10 or newer.
-- Java Runtime Environment (JRE) for running the Firebase Emulator Suite.
+- Java 21 for the Firebase Emulator Suite.
 - A Firebase project for Auth and Firestore, or the local emulator.
 
 ### Install
@@ -176,40 +176,32 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the runtime flow and [FIRESTORE_SCHEM
 npm install
 ```
 
-### Configure environment
-
-Copy `.env.example` to `.env.local` and provide the Firebase web configuration:
-
-```env
-VITE_FIREBASE_API_KEY=your_api_key
-VITE_FIREBASE_AUTH_DOMAIN=your_project_id.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=your_project_id
-VITE_FIREBASE_STORAGE_BUCKET=your_project_id.firebasestorage.app
-VITE_FIREBASE_MESSAGING_SENDER_ID=your_messaging_sender_id
-VITE_FIREBASE_APP_ID=your_web_app_id
-
-# Optional one-click local demo access
-VITE_DEMO_USER_EMAIL=demo.student@campusconnect.edu
-VITE_DEMO_USER_PASSWORD=your_local_demo_password
-```
-
-### Run locally
+### Recommended: zero-cost local emulator
+Use the synthetic project and avoid real Firebase credentials during development.
 
 ```bash
-npm run dev
+npm ci
+npm run emulators:full
 ```
 
-Open [http://localhost:5173](http://localhost:5173).
-
-### Seed local or demo data
-
-For a separate Firebase project, provide Admin credentials through the git-ignored `scripts/credentials/serviceAccountKey.json`, `GOOGLE_APPLICATION_CREDENTIALS`, Application Default Credentials, or the local emulator, then run:
+In another terminal, after emulators are ready:
 
 ```bash
-npm run seed:demo
+node scripts/seedE2E.mjs
+npm run dev:local
 ```
 
-The seeder uses explicit demo ID whitelists, merge-only writes, and no bulk deletion routines. Never commit service-account credentials.
+Open [http://localhost:5173](http://localhost:5173). See [LOCAL_DEV_GUIDE.md](LOCAL_DEV_GUIDE.md) for deterministic accounts and the complete Option A setup. The local emulator mode ignores inherited cloud Firebase web configuration.
+
+### Cloud web-build configuration (not deployment)
+Only for intentionally preparing a cloud-hosted web build, copy `.env.example` to `.env.local` or `.env.production` and provide the intended Firebase web configuration. Do not use actual user passwords for the optional public demo account; any `VITE_*` value is compiled into the browser bundle and is visible to visitors.
+
+```bash
+npm run check:release-config
+npm run build:release
+```
+
+The preflight rejects missing, placeholder and emulator-mode configuration without contacting Firebase. It does not deploy, validate cloud availability or authorize enabling billing. The ordinary `npm run build` remains useful for CI without cloud credentials. Under Option A, cloud Functions/Tasks deployment remains explicitly deferred; never run seeding or migration against the real project during local development.
 
 ## Verification commands
 

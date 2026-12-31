@@ -374,6 +374,22 @@ describe("userService — Firestore Service Methods", () => {
       expect(emitted.notificationPreferences.connectionRequests).toBe(false);
     });
 
+    it("never derives a private account campus from the public profile", () => {
+      let userCb, publicCb;
+      mocks.onSnapshot.mockImplementation((ref,cb)=>{
+        if(ref.path.startsWith("users/")) userCb=cb;
+        else publicCb=cb;
+        return vi.fn();
+      });
+      const callback=vi.fn();
+      subscribeToUserProfile("scoped",callback);
+      userCb({exists:()=>true,data:()=>({email:"student@example.test"})});
+      publicCb({exists:()=>true,data:()=>({displayName:"Student",campusId:"apex-university"})});
+      expect(callback.mock.calls.at(-1)[0].campusId).toBeNull();
+      userCb({exists:()=>true,data:()=>({campusId:"st-jude-university"})});
+      expect(callback.mock.calls.at(-1)[0].campusId).toBe("st-jude-university");
+    });
+
     it("does NOT fall back to users public fields when publicProfiles does not exist", () => {
       let userCb, publicCb;
       mocks.onSnapshot.mockImplementation((ref, onNext) => {
@@ -649,6 +665,36 @@ describe("userService — Firestore Service Methods", () => {
       expect(indexSetCall).toBeDefined();
       expect(indexSetCall[1].displayName).toBe("Alice Updated");
       expect(indexSetCall[1].skills).toEqual(["JS", "TypeScript"]);
+    });
+
+    it("uses the private account campus to repair a missing public projection without changing membership", async () => {
+      mocks.getDoc.mockImplementation(async (ref) => ({
+        exists: () => true,
+        data: () => ref.path.startsWith("users/") ? {campusId:"apex-university", isDiscoverable:true} : {displayName:"Student"},
+      }));
+      await updateUserProfile("scoped", {bio:"Updated bio"});
+      expect(mockBatch.set.mock.calls.find(c=>c[0].path==="publicProfiles/scoped")[1].campusId).toBe("apex-university");
+      expect(mockBatch.set.mock.calls.find(c=>c[0].path==="directoryIndex/scoped")[1].campusId).toBe("apex-university");
+      expect(mockBatch.update).not.toHaveBeenCalled();
+    });
+
+    it("rejects caller-supplied campus changes before writing any profile", async () => {
+      mocks.getDoc.mockImplementation(async (ref) => ({
+        exists: () => true,
+        data: () => ref.path.startsWith("users/") ? {campusId:"apex-university", isDiscoverable:true} : {displayName:"Student",campusId:"apex-university"},
+      }));
+      await expect(updateUserProfile("scoped", {campusId:"st-jude-university"})).rejects.toThrow("Campus membership cannot be changed");
+      await expect(updateUserProfile("scoped", {campusId:null})).rejects.toThrow("Campus membership cannot be changed");
+      expect(mockBatch.set).not.toHaveBeenCalled();
+      expect(mocks.setDoc).not.toHaveBeenCalled();
+    });
+
+    it("fails closed when private membership is missing", async () => {
+      mocks.getDoc.mockImplementation(async (ref) => ref.path.startsWith("users/")
+        ? {exists:()=>false,data:()=>null}
+        : {exists:()=>true,data:()=>({displayName:"Student", campusId:"apex-university"})});
+      await expect(updateUserProfile("missing", {bio:"Updated bio"})).rejects.toThrow("account profile is not ready");
+      expect(mockBatch.set).not.toHaveBeenCalled();
     });
 
     it("omits directoryIndex update when user is undiscoverable and writes only to publicProfiles", async () => {

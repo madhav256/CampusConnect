@@ -38,6 +38,36 @@ test.describe("Milestone 18 — Unit 18.5: Multi-Tenancy & Campus Isolation E2E 
     const profileBadge = page.locator("#profile-campus-badge");
     await expect(profileBadge).toBeVisible();
     await expect(profileBadge).toContainText("Apex Tech");
+
+    // A normal profile save and privacy round trip preserve the assigned campus
+    // in all three authoritative/projection records.
+    const accounts = await db.collection("users").where("email","==",uniqueEmail).get();
+    expect(accounts.size).toBe(1);
+    const uid = accounts.docs[0].id;
+    const accountRef = db.collection("users").doc(uid);
+    const profileRef = db.collection("publicProfiles").doc(uid);
+    const directoryRef = db.collection("directoryIndex").doc(uid);
+
+    await page.getByRole("button", {name:"Edit profile"}).click();
+    await page.locator("#bio").fill("An updated synthetic student bio.");
+    await page.locator("#department").fill("Computer Science");
+    await page.getByRole("button", {name:"Save profile"}).click();
+    await expect(page.getByText("Profile updated successfully.")).toBeVisible();
+    await expect.poll(async () => (await profileRef.get()).data()?.bio).toBe("An updated synthetic student bio.");
+    expect((await directoryRef.get()).data().department).toBe("Computer Science");
+
+    await page.goto("/settings");
+    const visibility = page.getByRole("switch", {name:"Discoverable in Student Search"});
+    await expect(visibility).toHaveAttribute("aria-checked","true");
+    await visibility.click();
+    await expect.poll(async () => (await directoryRef.get()).exists).toBe(false);
+    await expect(visibility).toHaveAttribute("aria-checked","false");
+    await visibility.click();
+    await expect.poll(async () => (await directoryRef.get()).exists).toBe(true);
+    await expect(visibility).toHaveAttribute("aria-checked","true");
+    for (const ref of [accountRef,profileRef,directoryRef]) {
+      expect((await ref.get()).data().campusId).toBe("apex-university");
+    }
   });
 
   test("Test 2: Real-time feed enforces multi-tenant boundary (Apex vs. St. Jude)", async ({ page }) => {

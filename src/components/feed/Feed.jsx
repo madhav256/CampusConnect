@@ -34,9 +34,10 @@ export default function Feed() {
 
   if (error && isInitialError) {
     return (
-      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-700">
+      <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-700">
         <h3 className="font-semibold">Error Loading Feed</h3>
-        <p className="text-sm">{error}</p>
+        <p className="mt-1 text-sm">{error}</p>
+        <Button variant="outline" className="mt-3" onClick={initialize}>Try again</Button>
       </div>
     );
   }
@@ -44,6 +45,13 @@ export default function Feed() {
   return (
     <div className="mx-auto max-w-2xl w-full">
       <PostComposer onPost={addPost} />
+
+      {error && !isInitialError && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <span>{error}</span>
+          <Button size="sm" variant="outline" onClick={initialize}>Refresh feed</Button>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex flex-col gap-4">
@@ -87,14 +95,15 @@ export default function Feed() {
             <Button
               onClick={loadMore}
               disabled={isFetchingOlder}
-              className="w-full px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 disabled:opacity-50"
+              variant="outline"
+              className="mt-4 w-full"
             >
               {isFetchingOlder ? "Loading..." : "Load more"}
             </Button>
           )}
 
           {!hasMorePosts && !isFetchingOlder && (
-            <p className="text-center text-stone-500 text-sm">
+            <p className="mt-4 text-center text-stone-500 text-sm">
               You&apos;re all caught up!
             </p>
           )}

@@ -132,6 +132,38 @@ test.describe("Milestone 21 — Unit 21.6: Event RSVP E2E Suite", () => {
     ).not.toBeVisible();
   });
 
+  test("Community organizer views a bounded searchable attendee list with live RSVP updates", async ({page}) => {
+    await loginAs(page, E2E_USERS.studentA);
+    await page.goto("/events/e2e-event-ai-hackathon");
+    const view = page.getByRole("button", {name: "View attendee list"});
+    await expect(view).toBeVisible();
+    await expect(page.getByRole("region", {name: "Confirmed attendees"})).toHaveCount(0);
+    await view.click();
+    const list = page.getByRole("region", {name: "Confirmed attendees"});
+    await expect(list.getByText(E2E_USERS.studentB.displayName, {exact: true})).toBeVisible();
+    const search = list.getByRole("searchbox", {name: "Search attendees"});
+    await search.fill("no-match");
+    await expect(list.getByText("No attendees match this search.")).toBeVisible();
+    await search.clear();
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({width, height: 844});
+      expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    }
+    const rsvp = page.getByTestId("event-rsvp-card").getByTestId("event-rsvp-button");
+    await rsvp.click();
+    await expect(list.getByText(E2E_USERS.studentA.displayName, {exact: true})).toBeVisible();
+    await expect(list.getByText("2 confirmed RSVPs", {exact: true})).toBeVisible();
+    await rsvp.click();
+    await expect(list.getByText(E2E_USERS.studentA.displayName, {exact: true})).toHaveCount(0);
+    await page.getByRole("button", {name: "Hide attendee list"}).click();
+    await expect(list).toHaveCount(0);
+    await logout(page);
+    await loginAs(page, E2E_USERS.studentB);
+    await page.goto("/events/e2e-event-ai-hackathon");
+    await expect(page.getByTestId("event-attendee-count")).toHaveText("1 going");
+    await expect(page.getByRole("button", {name: "View attendee list"})).toHaveCount(0);
+  });
+
   test("Scenario 2: Community-only event authorization — active member can RSVP, non-member is denied with no unauthorized control", async ({
     page,
   }) => {

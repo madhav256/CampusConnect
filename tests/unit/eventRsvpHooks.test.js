@@ -636,6 +636,35 @@ describe("Milestone 21 — Unit 21.3: Event RSVP Hooks", () => {
       expect(result.current.error).toBe("Cross-campus query denied");
     });
 
+    it("clears stale attendees after an error and retries with a new generation", () => {
+      const h = renderHook(() => useEventAttendees("event-101"));
+      const [, , emit, fail] = mocks.subscribeToEventAttendees.mock.calls[0];
+      emit({ attendees: [{userId: "a"}], count: 1, hasMore: false });
+      fail(new Error("offline"));
+      expect(h.result.current.attendees).toEqual([]);
+      expect(h.result.current.count).toBe(0);
+      h.result.current.retry();
+      expect(h.result.current.isLoading).toBe(true);
+      emit({ attendees: [{userId: "stale"}], count: 1, hasMore: false });
+      expect(h.result.current.attendees).toEqual([]);
+      mocks.subscribeToEventAttendees.mock.calls.at(-1)[2]({ attendees: [{ userId: "fresh" }], count: 1, hasMore: false });
+      expect(h.result.current.attendees).toEqual([{userId: "fresh"}]);
+      expect(h.result.current.error).toBeNull();
+      h.unmount();
+    });
+
+    it("clears attendee state when the signed-in viewer changes even within the same campus", () => {
+      const h = renderHook(() => useEventAttendees("event-101"));
+      const emit = mocks.subscribeToEventAttendees.mock.calls[0][2];
+      emit({ attendees: [{userId: "a"}], count: 1, hasMore: false });
+      mocks.useAuth.mockReturnValue({user: {uid: "other"}});
+      h.rerender();
+      emit({ attendees: [{userId: "stale"}], count: 1, hasMore: false });
+      expect(h.result.current.attendees).toEqual([]);
+      expect(mocks.subscribeToEventAttendees).toHaveBeenCalledTimes(2);
+      h.unmount();
+    });
+
     it("cleans up subscription on unmount and when enabled flips to false", () => {
       const unsub = vi.fn();
       mocks.subscribeToEventAttendees.mockReturnValueOnce(unsub);

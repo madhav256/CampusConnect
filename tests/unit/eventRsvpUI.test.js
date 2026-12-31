@@ -1050,6 +1050,27 @@ describe("Milestone 21 — Unit 21.4: RSVP Detail Interaction UI", () => {
       expect(getTextContent(overflow)).toBe("50+");
     });
 
+    it("loads at most eight profiles until an authorized roster is explicitly opened", async () => {
+      const attendees = Array.from({length: 55}, (_, i) => ({ id: `r${i}`, userId: `u${i}` }));
+      mocks.fetchUserById.mockImplementation(async (uid) => ({uid, campusId: APEX_CAMPUS_ID, displayName: `Student ${uid}`}));
+      const h = renderHook((canManage) => EventAttendeePreview({
+        eventId: "evt-ai-summit", attendees, count: 50, hasMore: true, canManage, isLoading: false,
+      }), { initialProps: true });
+      const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+      await settle();
+      expect(mocks.fetchUserById).toHaveBeenCalledTimes(8);
+      const disclosure = () => findInReactTree(h.result.current, el => el.props?.["aria-expanded"] !== undefined);
+      act(() => disclosure().props.onClick());
+      await settle();
+      expect(mocks.fetchUserById).toHaveBeenCalledTimes(50);
+      expect(getTextContent(findInReactTree(h.result.current, el => el.props?.["aria-label"] === "Confirmed attendees"))).toContain("Showing the first 50 RSVPs");
+      h.rerender(false);
+      expect(disclosure()).toBeNull();
+      expect(findInReactTree(h.result.current, el => el.props?.["aria-label"] === "Confirmed attendees")).toBeNull();
+      expect(mocks.fetchUserById).toHaveBeenCalledTimes(50);
+      h.unmount();
+    });
+
     it("renders error state when an error occurs", () => {
       const { result } = renderComponent(EventAttendeePreview, {
         eventId: "evt-ai-summit",

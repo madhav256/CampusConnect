@@ -127,6 +127,7 @@ export default function EventDetail() {
   const {
     isLeader,
     isAdmin,
+    hasCampusParity,
     temporalState,
     isOngoing,
     canEdit,
@@ -570,6 +571,7 @@ export default function EventDetail() {
                   <EventAttendeePreview
                     eventId={eventId}
                     enabled={availability === "available"}
+                    canManage={Boolean(isLeader && hasCampusParity && event.status === EVENT_STATUSES.PUBLISHED)}
                   />
                 </div>
               </Card>

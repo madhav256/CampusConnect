@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Users } from "lucide-react";
+import { Users, UserPlus } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useUserRelationships } from "../hooks/useUserRelationships";
 import Navbar from "../components/layout/Navbar";
@@ -21,7 +21,7 @@ import EmptyState from "../components/ui/EmptyState";
 
 // ── Person card shared by all three tabs ─────────────────────────────────────
 
-function PersonCard({ doc, currentUid, onAction }) {
+function PersonCard({ doc, currentUid, profileCache }) {
   const [isBusy, setIsBusy] = useState(false);
   const [err, setErr] = useState(null);
 
@@ -35,7 +35,6 @@ function PersonCard({ doc, currentUid, onAction }) {
     setErr(null);
     try {
       await fn(currentUid, otherUid);
-      if (onAction) onAction();
     } catch (e) {
       setErr(e.message || "An error occurred.");
     } finally {
@@ -51,16 +50,16 @@ function PersonCard({ doc, currentUid, onAction }) {
       isBusy={isBusy}
       err={err}
       act={act}
+      profileCache={profileCache}
     />
   );
 }
 
-const profileCache = new Map();
-
-function PersonCardInner({ doc, currentUid, otherUid, isBusy, err, act }) {
+function PersonCardInner({ doc, currentUid, otherUid, isBusy, err, act, profileCache }) {
   const [profile, setProfile] = useState(() => profileCache.get(otherUid) || null);
   const [isLoading, setIsLoading] = useState(() => !profileCache.has(otherUid));
   const [loadErr, setLoadErr] = useState(null);
+  const [profileAttempt, setProfileAttempt] = useState(0);
   const [isConfirmingRemove, setIsConfirmingRemove] = useState(false);
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false);
 
@@ -73,10 +72,9 @@ function PersonCardInner({ doc, currentUid, otherUid, isBusy, err, act }) {
     let alive = true;
     fetchUserById(otherUid)
       .then((p) => {
-        if (p) {
-          profileCache.set(otherUid, p);
-        }
         if (alive) {
+          // Keep successful profiles only within this mounted, campus-scoped page.
+          if (p) profileCache.set(otherUid, p);
           setProfile(p);
           setIsLoading(false);
         }
@@ -90,15 +88,7 @@ function PersonCardInner({ doc, currentUid, otherUid, isBusy, err, act }) {
     return () => {
       alive = false;
     };
-  }, [otherUid]);
-
-  if (loadErr) {
-    return (
-      <div className="rounded-2xl border border-rose-100 bg-rose-50 p-4 text-sm text-rose-700">
-        Failed to load student info.
-      </div>
-    );
-  }
+  }, [otherUid, profileCache, profileAttempt]);
 
   if (isLoading) {
     // Skeleton
@@ -120,14 +110,14 @@ function PersonCardInner({ doc, currentUid, otherUid, isBusy, err, act }) {
   const isOutgoing = doc.status === "pending" && doc.senderId === currentUid;
 
   const displayProfile = profile || {
-    displayName: "Student (" + (otherUid ? otherUid.slice(0, 6) : "Unknown") + ")",
+    displayName: "Student unavailable",
     department: "",
     year: "",
     photoURL: null,
   };
 
   return (
-    <div className="rounded-2xl border border-border-warm bg-surface p-4 shadow-xs transition hover:border-stone-300">
+    <div data-testid="relationship-card" className="rounded-2xl border border-border-warm bg-surface p-4 shadow-xs transition hover:border-stone-300">
       <div className="flex items-start gap-3">
         <Avatar name={displayProfile.displayName} photoURL={displayProfile.photoURL} size="md" />
         <div className="min-w-0 flex-1">
@@ -138,15 +128,23 @@ function PersonCardInner({ doc, currentUid, otherUid, isBusy, err, act }) {
         </div>
       </div>
 
+      {loadErr && (
+        <p role="alert" className="mt-2 text-xs text-rose-700">
+          Could not load student info.{" "}
+          <button type="button" onClick={() => { setLoadErr(null); setIsLoading(true); setProfileAttempt((previous) => previous + 1); }}
+            className="font-semibold underline">Try again</button>
+        </p>
+      )}
+
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Link
+        {profile && <Link
           to={`/users/${otherUid}`}
           className="inline-flex items-center justify-center rounded-xl border border-border-warm bg-surface px-3 py-1.5 text-sm font-medium text-ink transition hover:border-stone-300 hover:text-terracotta-700 hover:bg-stone-50"
         >
           View Profile
-        </Link>
+        </Link>}
 
-        {isConnected && (
+        {isConnected && profile && (
           <Link
             to={`/messages/${getCanonicalConversationId(currentUid, otherUid)}`}
             id={`btn-message-${otherUid}`}
@@ -158,7 +156,7 @@ function PersonCardInner({ doc, currentUid, otherUid, isBusy, err, act }) {
 
         {isConnected && (
           isConfirmingRemove ? (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-ink-muted font-medium">Remove connection?</span>
               <button
                 type="button"
@@ -200,7 +198,7 @@ function PersonCardInner({ doc, currentUid, otherUid, isBusy, err, act }) {
               id={`btn-accept-${otherUid}`}
               variant="primary"
               size="sm"
-              disabled={isBusy}
+              disabled={isBusy || !profile}
               loading={isBusy}
               loadingText="Accepting…"
               onClick={() => act(acceptConnectionRequest)}
@@ -223,7 +221,7 @@ function PersonCardInner({ doc, currentUid, otherUid, isBusy, err, act }) {
 
         {isOutgoing && (
           isConfirmingCancel ? (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-ink-muted font-medium">Cancel request?</span>
               <button
                 type="button"
@@ -276,6 +274,8 @@ function Tab({ id, label, count, active, onClick }) {
   return (
     <button
       id={id}
+      type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`relative flex items-center gap-2 border-b-2 pb-3 text-sm font-medium transition ${
         active
@@ -297,6 +297,31 @@ function Tab({ id, label, count, active, onClick }) {
   );
 }
 
+const PROFILE_PAGE_SIZE = 12;
+
+function RelationshipList({ docs, currentUid, profileCache }) {
+  const [visibleCount, setVisibleCount] = useState(PROFILE_PAGE_SIZE);
+  const visibleDocs = docs.slice(0, visibleCount);
+
+  return (
+    <div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {visibleDocs.map((doc) => (
+          <PersonCard key={doc.id} doc={doc} currentUid={currentUid} profileCache={profileCache} />
+        ))}
+      </div>
+      {docs.length > visibleCount && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm text-ink-muted">Showing {visibleDocs.length} of {docs.length}</span>
+          <Button variant="outline" onClick={() => setVisibleCount((previous) => previous + PROFILE_PAGE_SIZE)}>
+            Show more
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function Connections() {
@@ -309,8 +334,11 @@ export default function Connections() {
     outgoingRequests,
     isLoading,
     error,
+    retry,
   } = useUserRelationships();
 
+  // ProtectedRoute remounts the page on account/campus changes; no global cache.
+  const [profileCache] = useState(() => new Map());
   const [activeTab, setActiveTab] = useState("connections");
 
   const tabs = [
@@ -329,17 +357,38 @@ export default function Connections() {
 
       <PageContainer>
         {/* Page title */}
-        <div className="mb-6">
-          <h1 className="font-serif text-3xl font-bold tracking-tight text-ink">Connections</h1>
-          <p className="mt-1 text-ink-muted">
-            Manage your campus network and pending requests.
-          </p>
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="font-serif text-3xl font-bold tracking-tight text-ink">Connections</h1>
+            <p className="mt-1 text-ink-muted">Manage your campus network and pending requests.</p>
+          </div>
+          <Link to="/discover" className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl bg-terracotta-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-terracotta-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500">
+            <UserPlus className="h-4 w-4" aria-hidden="true" /> Find students
+          </Link>
         </div>
+
+        {!error && !isLoading && activeTab === "connections" && incomingRequests.length > 0 && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-terracotta-200/60 bg-terracotta-50/50 p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface text-terracotta-700 border border-terracotta-200/60">
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-ink">{incomingRequests.length} incoming {incomingRequests.length === 1 ? "request" : "requests"}</p>
+                <p className="text-xs text-ink-muted">Classmates are waiting to connect with you.</p>
+              </div>
+            </div>
+            <Button variant="outline" onClick={() => setActiveTab("requests")}>
+              Review requests
+            </Button>
+          </div>
+        )}
 
         {/* Error state */}
         {error && (
-          <Card className="mb-6 text-center">
-            <p className="text-sm text-rose-600">{error}</p>
+          <Card className="mb-6 text-center" role="alert">
+            <p className="text-sm text-rose-700">{error}</p>
+            <Button className="mt-3" onClick={retry}>Try again</Button>
           </Card>
         )}
 
@@ -378,8 +427,8 @@ export default function Connections() {
         )}
 
         {/* Connections Tab */}
-        {!isLoading && (
-          <div className={activeTab === "connections" ? "block" : "hidden"}>
+        {!error && !isLoading && activeTab === "connections" && (
+          <div>
             {connections.length === 0 ? (
               <EmptyState
                 icon={Users}
@@ -395,18 +444,14 @@ export default function Connections() {
                 }
               />
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {connections.map((doc) => (
-                  <PersonCard key={doc.id} doc={doc} currentUid={currentUid} />
-                ))}
-              </div>
+              <RelationshipList key="connections" docs={connections} currentUid={currentUid} profileCache={profileCache} />
             )}
           </div>
         )}
 
         {/* Requests Tab */}
-        {!isLoading && (
-          <div className={activeTab === "requests" ? "block" : "hidden"}>
+        {!error && !isLoading && activeTab === "requests" && (
+          <div>
             <div className="space-y-8">
               {/* Incoming */}
               <div>
@@ -421,11 +466,7 @@ export default function Connections() {
                     compact
                   />
                 ) : (
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {incomingRequests.map((doc) => (
-                      <PersonCard key={doc.id} doc={doc} currentUid={currentUid} />
-                    ))}
-                  </div>
+                  <RelationshipList key="incomingRequests" docs={incomingRequests} currentUid={currentUid} profileCache={profileCache} />
                 )}
               </div>
 
@@ -442,11 +483,7 @@ export default function Connections() {
                     compact
                   />
                 ) : (
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {outgoingRequests.map((doc) => (
-                      <PersonCard key={doc.id} doc={doc} currentUid={currentUid} />
-                    ))}
-                  </div>
+                  <RelationshipList key="outgoingRequests" docs={outgoingRequests} currentUid={currentUid} profileCache={profileCache} />
                 )}
               </div>
             </div>

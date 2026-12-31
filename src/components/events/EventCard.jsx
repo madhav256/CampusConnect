@@ -14,23 +14,20 @@ import EventStatusBadge from "./EventStatusBadge";
 import RsvpStatusBadge from "./RsvpStatusBadge";
 import { EVENT_STATUSES } from "../../constants.js";
 
-function formatEventDate(startAt) {
-  if (!startAt) return "Date TBA";
+function getEventDate(startAt) {
+  if (!startAt) return null;
   const start = startAt.toDate ? startAt.toDate() : new Date(startAt);
-  if (isNaN(start.getTime())) return "Date TBA";
+  return Number.isFinite(start.getTime()) ? start : null;
+}
 
+function formatEventDate(start) {
+  if (!start) return "Date TBA";
   const dateStr = new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
+    weekday: "short", month: "short", day: "numeric", year: "numeric",
   }).format(start);
-
   const timeStr = new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
+    hour: "numeric", minute: "2-digit",
   }).format(start);
-
   return `${dateStr} • ${timeStr}`;
 }
 
@@ -43,7 +40,8 @@ export default function EventCard({
 
   const isCancelled =
     event.status === EVENT_STATUSES.CANCELLED || event.status === "cancelled";
-  const formattedDate = formatEventDate(event.startAt);
+  const start = getEventDate(event.startAt);
+  const formattedDate = formatEventDate(start);
 
   return (
     <Link
@@ -53,12 +51,13 @@ export default function EventCard({
       className="group block h-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
     >
       <Card
-        className={`flex h-full flex-col justify-between transition duration-150 group-hover:border-stone-300 group-hover:shadow-sm ${
+        padding="sm"
+        className={`flex h-full flex-col justify-between sm:p-5 transition duration-150 group-hover:border-stone-300 group-hover:shadow-sm ${
           isCancelled ? "opacity-90 border-rose-200/60 bg-stone-50/50" : ""
         }`}
       >
         <div>
-          {/* Banner Image or Fallback Decorative Header */}
+          {/* Banner image or compact calendar header */}
           {event.imageURL ? (
             <div className="relative mb-4 h-36 w-full overflow-hidden rounded-xl bg-stone-100">
               <img
@@ -69,10 +68,23 @@ export default function EventCard({
               />
             </div>
           ) : (
-            <div className="relative mb-4 flex h-24 w-full items-center justify-between rounded-xl bg-gradient-to-br from-terracotta-50/80 via-surface to-stone-100 p-4 border border-border-warm/60">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-terracotta-200/60 bg-surface text-terracotta-600 shadow-xs">
-                <Calendar className="h-5 w-5" aria-hidden="true" />
-              </div>
+            <div className="mb-3 flex items-center gap-3 rounded-xl border border-border-warm/60 bg-gradient-to-br from-terracotta-50/80 via-surface to-stone-100 p-2.5"
+              data-testid="event-card-date">
+              {start ? (
+                <time dateTime={start.toISOString()} className="flex min-w-0 items-center gap-3">
+                  <span aria-hidden="true" className="flex w-12 shrink-0 flex-col items-center rounded-lg border border-terracotta-200/60 bg-surface py-1 text-terracotta-700 shadow-xs">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider">{new Intl.DateTimeFormat("en-US", { month: "short" }).format(start)}</span>
+                    <span className="font-serif text-2xl font-bold leading-tight">{start.getDate()}</span>
+                  </span>
+                  <span aria-hidden="true" className="min-w-0">
+                    <span className="block text-sm font-semibold text-ink">{new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(start)} · {start.getFullYear()}</span>
+                    <span className="block text-xs text-ink-muted">{new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(start)}</span>
+                  </span>
+                  <span className="sr-only">{formattedDate}</span>
+                </time>
+              ) : (
+                <span className="flex items-center gap-2 text-sm text-ink-muted"><Calendar className="h-5 w-5 text-terracotta-600" aria-hidden="true" />{formattedDate}</span>
+              )}
             </div>
           )}
 
@@ -120,32 +132,23 @@ export default function EventCard({
           )}
         </div>
 
-        {/* Footer: Date and Location */}
-        <div className="mt-5 space-y-1.5 border-t border-border-warm/60 pt-3.5 text-xs text-ink-muted">
-          <div
-            className="flex items-center gap-2"
-            data-testid="event-card-date"
-          >
-            <Calendar
-              className="h-4 w-4 shrink-0 text-stone-400"
-              aria-hidden="true"
-            />
-            <span className="truncate">{formattedDate}</span>
+        {/* The date is already visible above when there is no banner. */}
+        {(event.imageURL || event.location) && (
+          <div className="mt-4 space-y-1.5 border-t border-border-warm/60 pt-3 text-xs text-ink-muted">
+            {event.imageURL && (
+              <div className="flex items-center gap-2" data-testid="event-card-date">
+                <Calendar className="h-4 w-4 shrink-0 text-stone-400" aria-hidden="true" />
+                <span className="truncate">{formattedDate}</span>
+              </div>
+            )}
+            {event.location && (
+              <div className="flex items-center gap-2" data-testid="event-card-location">
+                <MapPin className="h-4 w-4 shrink-0 text-stone-400" aria-hidden="true" />
+                <span className="truncate">{event.location}</span>
+              </div>
+            )}
           </div>
-
-          {event.location && (
-            <div
-              className="flex items-center gap-2"
-              data-testid="event-card-location"
-            >
-              <MapPin
-                className="h-4 w-4 shrink-0 text-stone-400"
-                aria-hidden="true"
-              />
-              <span className="truncate">{event.location}</span>
-            </div>
-          )}
-        </div>
+        )}
       </Card>
     </Link>
   );

@@ -120,6 +120,7 @@ export default function EventGrid({
   error = null,
   emptyTitle = "No events found",
   emptyDescription = "There are no events matching your criteria right now.",
+  emptyAction = null,
   onRetry = null,
   hasActiveFilters = false,
   rsvpEventIds = null,
@@ -204,6 +205,7 @@ export default function EventGrid({
           icon={Calendar}
           title={emptyTitle}
           description={emptyDescription}
+          action={emptyAction}
         />
       );
     }
@@ -317,6 +319,7 @@ export default function EventGrid({
           icon={Calendar}
           title={emptyTitle}
           description={emptyDescription}
+          action={emptyAction}
         />
       )}
     </div>

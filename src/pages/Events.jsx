@@ -403,7 +403,7 @@ export default function Events() {
 
       <PageContainer>
         {/* Header Section */}
-        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="font-serif text-3xl font-bold tracking-tight text-ink">
@@ -431,7 +431,7 @@ export default function Events() {
           </div>
 
           {/* Organizer Creation Action */}
-          <div>
+          <div className={hasEligibleCommunities ? "" : "hidden sm:block"}>
             {hasEligibleCommunities ? (
               <button
                 type="button"
@@ -459,7 +459,7 @@ export default function Events() {
         </div>
 
         {/* Search Bar */}
-        <div className="mb-4">
+        <div className="mb-3">
           <div className="relative">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-stone-400">
               <Search className="h-5 w-5" aria-hidden="true" />
@@ -468,8 +468,8 @@ export default function Events() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search events by title, organizer, or venue..."
-              className="w-full rounded-2xl border border-border-warm bg-surface py-3.5 pl-11 pr-10 text-ink placeholder-stone-400 shadow-xs transition focus:border-terracotta-600 focus:outline-none focus:ring-2 focus:ring-terracotta-500/20"
+              placeholder="Search title, organizer or venue"
+              className="w-full rounded-2xl border border-border-warm bg-surface py-3 pl-11 pr-10 text-ink placeholder-stone-400 shadow-xs transition focus:border-terracotta-600 focus:outline-none focus:ring-2 focus:ring-terracotta-500/20"
               aria-label="Search events"
             />
             {searchTerm && (
@@ -486,7 +486,7 @@ export default function Events() {
         </div>
 
         {/* Filter Bar */}
-        <div className="mb-6">
+        <div className="mb-5">
           <EventFilterBar
             timeRange={timeRange}
             onTimeRangeChange={setTimeRange}
@@ -507,16 +507,6 @@ export default function Events() {
               Showing {totalItemCount}{" "}
               {totalItemCount === 1 ? "event" : "events"}
             </span>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="text-terracotta-600 hover:text-terracotta-700 hover:underline focus:outline-none"
-              >
-                Clear all filters
-              </button>
-            )}
           </div>
         )}
 
@@ -528,6 +518,19 @@ export default function Events() {
           onRetry={timeRange === "going" ? refetchMyRsvps : refetch}
           emptyTitle={getEmptyTitle()}
           emptyDescription={getEmptyDescription()}
+          emptyAction={
+            hasActiveFilters ? (
+              <button type="button" onClick={handleResetFilters}
+                className="rounded-xl border border-border-warm bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500">
+                Reset search and filters
+              </button>
+            ) : timeRange === "going" ? (
+              <button type="button" onClick={() => setTimeRange("upcoming")}
+                className="rounded-xl bg-terracotta-600 px-4 py-2 text-sm font-medium text-white hover:bg-terracotta-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500">
+                Browse upcoming events
+              </button>
+            ) : null
+          }
           hasActiveFilters={hasActiveFilters}
           rsvpEventIds={myRsvpEventIds}
           inaccessibleRsvps={displayedInaccessibleRsvps}

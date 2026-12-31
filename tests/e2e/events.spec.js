@@ -203,6 +203,41 @@ test.describe("Milestone 20 — Unit 20.6: Campus Events E2E Suite", () => {
     await expect(festCard).toBeVisible();
   });
 
+  test("mobile discovery uses compact filters, resets empty searches and fits narrow screens", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await loginAs(page, E2E_USERS.studentC);
+    await page.goto("/events");
+    const hackathon = page.getByTestId("event-card-e2e-event-ai-hackathon");
+    const sprint = page.getByTestId("event-card-e2e-event-design-sprint");
+    await expect(hackathon).toBeVisible();
+    const category = page.getByTestId("mobile-category-select");
+    const community = page.getByTestId("community-filter-select");
+    await expect(category).toBeVisible();
+    await expect(page.getByTestId("category-pill-tech")).not.toBeVisible();
+    for (const width of [320, 390, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      const fits = await page.getByTestId("event-filter-bar").evaluate((element) =>
+        element.scrollWidth <= element.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth
+      );
+      expect(fits).toBe(true);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await category.selectOption("cultural");
+    await expect(sprint).toBeVisible();
+    await expect(hackathon).toHaveCount(0);
+    await community.selectOption("apex-design-collective");
+    await category.selectOption("tech");
+    await expect(page.getByTestId("event-grid-empty")).toBeVisible();
+    await expect(community).toHaveValue("apex-design-collective");
+    await expect(community).toBeEnabled();
+    await page.getByRole("button", { name: "Reset search and filters" }).click();
+    await expect(hackathon).toBeVisible();
+    await page.getByTestId("time-tab-going").click();
+    await expect(page.getByRole("button", { name: "Browse upcoming events" })).toBeVisible();
+    await page.getByRole("button", { name: "Browse upcoming events" }).click();
+    await expect(hackathon).toBeVisible();
+  });
+
   test("3. Upcoming / Past Tabs: switches temporal scope correctly", async ({
     page,
   }) => {

@@ -248,10 +248,13 @@ describe("Milestone 20 — Unit 20.4: Event Discovery UI & Navigation", () => {
       expect(locText).not.toBeNull();
     });
 
-    it("renders fallback decorative header when imageURL is null", () => {
+    it("renders an accessible date header when imageURL is null", () => {
       const el = renderComponent(EventCard, { event: EVENT_AI_HACKATHON });
       const img = findInReactTree(el, (n) => n.type === "img");
       expect(img).toBeNull();
+      const calendar = findByTestId(el, "event-card-date");
+      const time = findInReactTree(calendar, (n) => n.type === "time");
+      expect(time.props.dateTime).toBeTruthy();
     });
 
     it("renders banner image when imageURL is provided", () => {
@@ -338,6 +341,28 @@ describe("Milestone 20 — Unit 20.4: Event Discovery UI & Navigation", () => {
 
       selectEl.props.onChange({ target: { value: "apex-ai-club" } });
       expect(onCommunityChange).toHaveBeenCalledWith("apex-ai-club");
+    });
+
+    it("uses the same category selection in the mobile control", () => {
+      const onCategoryChange = vi.fn();
+      const el = renderComponent(EventFilterBar, { selectedCategory: "tech", onCategoryChange });
+      const select = findByTestId(el, "mobile-category-select");
+      expect(select.props.value).toBe("tech");
+      select.props.onChange({ target: { value: "cultural" } });
+      expect(onCategoryChange).toHaveBeenCalledWith("cultural");
+    });
+
+    it("keeps a selected community visible and clearable when filtered options disappear", () => {
+      const onCommunityChange = vi.fn();
+      const el = renderComponent(EventFilterBar, {
+        selectedCommunity: "apex-ai-club", communityOptions: [], onCommunityChange,
+      });
+      const select = findByTestId(el, "community-filter-select");
+      expect(select.props.disabled).toBe(false);
+      expect(select.props.value).toBe("apex-ai-club");
+      expect(findInReactTree(select, (n) => n.type === "option" && n.props.value === "apex-ai-club")).not.toBeNull();
+      select.props.onChange({ target: { value: "all" } });
+      expect(onCommunityChange).toHaveBeenCalledWith("all");
     });
 
     it("renders reset button when hasActiveFilters is true and calls onReset", () => {

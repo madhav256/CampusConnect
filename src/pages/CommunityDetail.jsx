@@ -45,7 +45,7 @@ export default function CommunityDetail() {
     leave,
     updateRole,
     updateStatus,
-  } = useCommunityMembers(communityId);
+  } = useCommunityMembers(communityId, undefined, { hydrateProfiles: true });
 
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [actionError, setActionError] = useState(null);

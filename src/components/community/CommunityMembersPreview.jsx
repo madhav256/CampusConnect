@@ -10,7 +10,7 @@ import Avatar from "../ui/Avatar";
 import Card from "../ui/Card";
 
 export default function CommunityMembersPreview({ members = [], maxPreview = 6 }) {
-  const memberList = Array.isArray(members) ? members : [];
+  const memberList = Array.isArray(members) ? members.filter((member) => !member.status || member.status === "active") : [];
   const previewList = memberList.slice(0, maxPreview);
   const remainingCount = memberList.length - previewList.length;
 
@@ -41,7 +41,7 @@ export default function CommunityMembersPreview({ members = [], maxPreview = 6 }
           <ul data-testid="community-members-list" className="space-y-2">
             {previewList.map((member) => {
               const displayName =
-                member.displayName || member.name || member.userId || "Student";
+                member.displayName || member.name || "CampusConnect Student";
               const isAdmin = member.role === "admin";
 
               return (

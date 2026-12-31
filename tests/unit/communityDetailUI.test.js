@@ -268,6 +268,20 @@ describe("Milestone 19 — Unit 19.6: Community Detail UI", () => {
       expect(student2AdminPill).toBeNull();
     });
 
+    it("excludes removed and pending memberships from the public preview", () => {
+      const el = renderComponent(CommunityMembersPreview, {
+        members: [
+          { userId: "active", status: "active", displayName: "Active Member" },
+          { userId: "removed", status: "removed" },
+          { userId: "pending", status: "pending" },
+        ],
+      });
+      expect(findByTestId(el, "community-members-count-badge").props.children).toBe(1);
+      expect(findByTestId(el, "member-row-active")).not.toBeNull();
+      expect(findByTestId(el, "member-row-removed")).toBeNull();
+      expect(findByTestId(el, "member-row-pending")).toBeNull();
+    });
+
     it("displays remaining count indicator when members exceed maxPreview", () => {
       const manyMembers = Array.from({ length: 8 }, (_, idx) => ({
         id: `mem-${idx}`,

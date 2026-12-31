@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Card from "../ui/Card";
 import Button from "../ui/Button";
+import Avatar from "../ui/Avatar";
 import {
   COMMUNITY_MEMBER_ROLES,
   COMMUNITY_MEMBER_STATUSES,
@@ -38,6 +39,9 @@ export default function CommunityModerationPanel({
     return null;
   }
 
+  const displayMemberName = (member) => member?.displayName || "CampusConnect Student";
+  const memberName = (uid) => displayMemberName(members.find((member) => member.userId === uid));
+
   const handleRoleChange = async (targetUserId, newRole) => {
     if (!onUpdateRole) return;
     setError(null);
@@ -47,7 +51,7 @@ export default function CommunityModerationPanel({
     try {
       await onUpdateRole(targetUserId, newRole);
       setSuccessMessage(
-        `Successfully updated role to ${newRole} for user ${targetUserId}.`
+        `Successfully updated role to ${newRole} for ${memberName(targetUserId)}.`
       );
     } catch (err) {
       console.error("Moderation role update failed:", err);
@@ -66,7 +70,7 @@ export default function CommunityModerationPanel({
     try {
       await onUpdateStatus(targetUserId, newStatus);
       setSuccessMessage(
-        `Successfully updated status to ${newStatus} for user ${targetUserId}.`
+        `Successfully updated status to ${newStatus} for ${memberName(targetUserId)}.`
       );
     } catch (err) {
       console.error("Moderation status update failed:", err);
@@ -174,9 +178,12 @@ export default function CommunityModerationPanel({
                     data-testid={`moderation-member-row-${m.userId}`}
                     className="hover:bg-amber-100/30"
                   >
-                    {/* Member ID / Display */}
+                    {/* Public profile display; mutations still use the membership UID. */}
                     <td className="py-2.5 font-medium text-ink">
-                      <span className="font-mono text-xs">{m.userId}</span>
+                      <div className="flex items-center gap-2">
+                        <Avatar name={displayMemberName(m)} photoURL={m.photoURL} size="sm" />
+                        <span data-testid={`moderation-member-name-${m.userId}`}>{displayMemberName(m)}</span>
+                      </div>
                     </td>
 
                     {/* Role Badge */}

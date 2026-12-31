@@ -81,6 +81,8 @@ test.describe("Milestone 19 — Unit 19.7: Community Discovery & Feed Interactio
     // 4. Verify member e2e-student-b is listed
     const memberRow = page.locator("[data-testid='moderation-member-row-e2e-student-b']");
     await expect(memberRow).toBeVisible();
+    await expect(memberRow.getByTestId("moderation-member-name-e2e-student-b")).toHaveText(E2E_USERS.studentB.displayName);
+    await expect(page.getByTestId("member-row-e2e-student-b")).toContainText(E2E_USERS.studentB.displayName);
 
     // 5. Admin promotes student-b to moderator
     const promoteBtn = page.locator("[data-testid='promote-moderator-e2e-student-b']");

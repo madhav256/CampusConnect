@@ -6,6 +6,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "./useAuth.js";
+import { useCommunityMemberProfiles } from "./useCommunityMemberProfiles.js";
 import {
   getCommunityMembers,
   subscribeToCommunityMembers,
@@ -25,6 +26,7 @@ import {
  *
  * @param {string|null} communityId
  * @param {string} [explicitUserId] - Optional user ID; defaults to authenticated user's UID
+ * @param {{hydrateProfiles?: boolean}} [options] - Opt in for visible roster presentation.
  * @returns {{
  *   members: Array<object>,
  *   membership: object|null,
@@ -40,7 +42,7 @@ import {
  *   refetch: () => Promise<void>,
  * }}
  */
-export function useCommunityMembers(communityId, explicitUserId) {
+export function useCommunityMembers(communityId, explicitUserId, { hydrateProfiles = false } = {}) {
   const { user: authUser } = useAuth();
   const currentUid = explicitUserId || authUser?.uid || null;
 
@@ -190,8 +192,13 @@ export function useCommunityMembers(communityId, explicitUserId) {
     };
   }, [communityId, currentUid]);
 
+  const profileScope = hydrateProfiles && communityId && currentUid
+    ? JSON.stringify([authUser?.uid, authUser?.campusId, currentUid, communityId])
+    : null;
+  const visibleMembers = useCommunityMemberProfiles(members, profileScope, isModerator);
+
   return {
-    members,
+    members: visibleMembers,
     membership,
     isMember,
     isModerator,

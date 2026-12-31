@@ -16,7 +16,7 @@ const authErrorMessages = {
   "auth/invalid-email": "Enter a valid email address.",
   "auth/missing-password": "Enter your password.",
   "auth/too-many-requests": "Too many attempts. Please try again later.",
-  "auth/user-not-found": "No account exists with this email.",
+  "auth/user-not-found": "The email or password is incorrect.",
   "auth/weak-password": "Use a password with at least 6 characters.",
   "auth/wrong-password": "The email or password is incorrect.",
 };
@@ -85,8 +85,20 @@ export function logoutUser() {
   return signOut(requireAuth());
 }
 
-export function sendPasswordReset(email) {
-  return sendPasswordResetEmail(requireAuth(), email);
+export async function sendPasswordReset(email) {
+  try {
+    await sendPasswordResetEmail(requireAuth(), email);
+  } catch (error) {
+    // Legacy Auth configurations may expose unknown accounts. Keep the
+    // application response identical to an accepted request.
+    if (error?.code === "auth/user-not-found") return;
+    const message = {
+      "auth/invalid-email": "Enter a valid email address.",
+      "auth/too-many-requests": "Too many attempts. Please try again later.",
+      "auth/network-request-failed": "Check your internet connection and try again.",
+    }[error?.code] || "Unable to request a reset link. Please try again later.";
+    throw new Error(message, { cause: error });
+  }
 }
 
 export async function updateCurrentUserDisplayName(displayName) {

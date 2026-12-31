@@ -109,7 +109,7 @@ describe("authService", () => {
         "Too many attempts. Please try again later."
       );
       expect(getAuthErrorMessage({ code: "auth/user-not-found" })).toBe(
-        "No account exists with this email."
+        "The email or password is incorrect."
       );
       expect(getAuthErrorMessage({ code: "auth/weak-password" })).toBe(
         "Use a password with at least 6 characters."
@@ -262,6 +262,25 @@ describe("authService", () => {
         mocks.mockAuth,
         "forgot@test.edu"
       );
+    });
+  });
+
+  describe("password reset privacy", () => {
+    it("returns the same result for a missing account as a successful request", async () => {
+      mocks.sendPasswordResetEmail.mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce({ code: "auth/user-not-found", message: "EMAIL_NOT_FOUND" });
+      await expect(sendPasswordReset("known@test.edu")).resolves.toBeUndefined();
+      await expect(sendPasswordReset("unknown@test.edu")).resolves.toBeUndefined();
+    });
+
+    it("handles rate limits and connection errors without exposing SDK details", async () => {
+      mocks.sendPasswordResetEmail
+        .mockRejectedValueOnce({ code: "auth/too-many-requests", message: "raw detail" })
+        .mockRejectedValueOnce({ code: "auth/network-request-failed", message: "raw detail" })
+        .mockRejectedValueOnce({ code: "auth/internal-error", message: "raw detail" });
+      await expect(sendPasswordReset("student@test.edu")).rejects.toThrow("Too many attempts. Please try again later.");
+      await expect(sendPasswordReset("student@test.edu")).rejects.toThrow("Check your internet connection and try again.");
+      await expect(sendPasswordReset("student@test.edu")).rejects.toThrow("Unable to request a reset link. Please try again later.");
     });
   });
 

@@ -20,10 +20,18 @@ export default function Notifications() {
     unreadCount,
     isLoading,
     error,
+    pageError,
+    actionError,
+    isMarkingAll,
+    hasMore,
+    isLoadingMore,
+    resetHistory,
+    loadMore,
+    forgetNotification,
     markAsRead,
     markAllAsRead,
     deleteNotificationItem,
-  } = useNotifications();
+  } = useNotifications({ paginate: true });
 
   const [filterTab, setFilterTab] = useState("all"); // "all" | "unread"
 
@@ -43,7 +51,7 @@ export default function Notifications() {
           <div>
             <h1 className="font-serif text-3xl font-bold tracking-tight text-ink">Notifications</h1>
             <p className="mt-1 text-ink-muted">
-              Stay updated with your campus connections.
+              Stay updated with your campus connections. Counts reflect loaded notifications; older pages are snapshots.
             </p>
           </div>
 
@@ -53,8 +61,10 @@ export default function Notifications() {
               variant="outline"
               size="sm"
               onClick={markAllAsRead}
+              loading={isMarkingAll}
+              loadingText="Marking as read…"
             >
-              Mark all as read
+              Mark loaded as read
             </Button>
           )}
         </div>
@@ -75,10 +85,13 @@ export default function Notifications() {
           </Card>
         )}
 
+        {actionError && <p role="alert" className="mb-4 text-sm text-rose-700">{actionError}</p>}
+        {resetHistory && <p role="status" className="mb-4 text-sm text-ink-muted">Recent notifications changed. Load older notifications again to refresh history.</p>}
         {/* Tab filters */}
         <div className="mb-6 flex gap-6 border-b border-border-warm">
           <button
             onClick={() => setFilterTab("all")}
+            aria-pressed={filterTab === "all"}
             className={`border-b-2 pb-3 text-sm font-medium transition ${
               filterTab === "all"
                 ? "border-terracotta-600 text-terracotta-700"
@@ -92,6 +105,7 @@ export default function Notifications() {
           </button>
           <button
             onClick={() => setFilterTab("unread")}
+            aria-pressed={filterTab === "unread"}
             className={`border-b-2 pb-3 text-sm font-medium transition ${
               filterTab === "unread"
                 ? "border-terracotta-600 text-terracotta-700"
@@ -137,26 +151,40 @@ export default function Notifications() {
                 currentUid={currentUid}
                 onMarkAsRead={markAsRead}
                 onDelete={deleteNotificationItem}
+                onHandled={forgetNotification}
+                actionsDisabled={isMarkingAll}
               />
             ))}
           </div>
         )}
 
         {/* Empty States */}
-        {!isLoading && displayedNotifications.length === 0 && (
+        {!isLoading && !error && displayedNotifications.length === 0 && (
           <EmptyState
             icon={Bell}
             title={
-              filterTab === "unread"
+              hasMore
+                ? "No matching notifications loaded"
+                : filterTab === "unread"
                 ? "You're all caught up!"
                 : "No notifications yet"
             }
             description={
-              filterTab === "unread"
+              hasMore
+                ? "Load older notifications to check your history."
+                : filterTab === "unread"
                 ? "You don't have any unread notifications."
                 : "When students connect with you or accept your requests, you'll see them here."
             }
           />
+        )}
+        {!isLoading && hasMore && (
+          <div className="mt-6 text-center">
+            {pageError && <p role="alert" className="mb-2 text-sm text-rose-700">{pageError}</p>}
+            <Button variant="outline" loading={isLoadingMore} loadingText="Loading older notifications…" onClick={loadMore}>
+              Load older notifications
+            </Button>
+          </div>
         )}
       </PageContainer>
     </div>

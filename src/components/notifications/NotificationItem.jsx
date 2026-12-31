@@ -30,6 +30,8 @@ export default function NotificationItem({
   currentUid,
   onMarkAsRead,
   onDelete,
+  onHandled,
+  actionsDisabled = false,
 }) {
   const [isBusy, setIsBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
@@ -57,11 +59,12 @@ export default function NotificationItem({
       : null;
 
   async function handleAccept() {
-    if (!currentUid || isBusy) return;
+    if (!currentUid || isBusy || actionsDisabled) return;
     setIsBusy(true);
     setActionError(null);
     try {
       await acceptConnectionRequest(currentUid, notification.actorId);
+      onHandled?.(notification.id);
     } catch (err) {
       setActionError(err.message || "Failed to accept request.");
       setIsBusy(false);
@@ -69,14 +72,13 @@ export default function NotificationItem({
   }
 
   async function handleDecline() {
-    if (!currentUid || isBusy) return;
+    if (!currentUid || isBusy || actionsDisabled) return;
     setIsBusy(true);
     setActionError(null);
     try {
       await rejectConnectionRequest(currentUid, notification.actorId);
-      if (onDelete) {
-        onDelete(notification.id);
-      }
+      if (onHandled) onHandled(notification.id);
+      else if (onDelete) onDelete(notification.id);
     } catch (err) {
       setActionError(err.message || "Failed to decline request.");
       setIsBusy(false);
@@ -85,6 +87,7 @@ export default function NotificationItem({
 
   return (
     <div
+      data-testid={`notification-${notification.id}`}
       className={`group relative flex items-start gap-4 rounded-2xl border p-4 transition ${
         notification.isRead
           ? "border-border-warm bg-surface hover:border-stone-300"
@@ -212,7 +215,7 @@ export default function NotificationItem({
               <button
                 id={`notif-btn-accept-${notification.id}`}
                 onClick={handleAccept}
-                disabled={isBusy}
+                disabled={isBusy || actionsDisabled}
                 className="inline-flex items-center justify-center rounded-xl bg-terracotta-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-terracotta-700 disabled:opacity-50"
               >
                 {isBusy ? "Accepting…" : "Accept"}
@@ -220,7 +223,7 @@ export default function NotificationItem({
               <button
                 id={`notif-btn-decline-${notification.id}`}
                 onClick={handleDecline}
-                disabled={isBusy}
+                disabled={isBusy || actionsDisabled}
                 className="inline-flex items-center justify-center rounded-xl border border-border-warm bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted transition hover:text-ink hover:bg-stone-50 disabled:opacity-50"
               >
                 {isBusy ? "Declining…" : "Decline"}
@@ -252,7 +255,8 @@ export default function NotificationItem({
           {!notification.isRead && onMarkAsRead && (
             <button
               onClick={() => onMarkAsRead(notification.id)}
-              className="text-xs font-medium text-ink-muted hover:text-terracotta-700"
+              disabled={actionsDisabled}
+              className="text-xs font-medium text-ink-muted hover:text-terracotta-700 disabled:opacity-50"
               title="Mark as read"
             >
               Mark as read
@@ -263,7 +267,8 @@ export default function NotificationItem({
           {onDelete && (
             <button
               onClick={() => onDelete(notification.id)}
-              className="text-xs text-stone-400 opacity-0 transition group-hover:opacity-100 hover:text-rose-600 focus:opacity-100"
+              disabled={actionsDisabled}
+              className="text-xs text-stone-400 opacity-0 transition group-hover:opacity-100 hover:text-rose-600 focus:opacity-100 disabled:opacity-50"
               title="Dismiss notification"
               aria-label="Dismiss notification"
             >

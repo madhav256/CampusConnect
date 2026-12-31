@@ -88,7 +88,7 @@ export default function Navbar() {
               {item.hasBadge && unreadCount > 0 && (
                 <span
                   className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-terracotta-600 px-1.5 py-0.5 text-xs font-semibold text-white"
-                  aria-label={`${unreadCount} unread notifications`}
+                  aria-label={`${unreadCount} recent unread notifications`}
                 >
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
@@ -140,7 +140,7 @@ export default function Navbar() {
             <Link
               to="/notifications"
               className="relative p-2 text-stone-600 hover:text-terracotta-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 rounded-lg"
-              aria-label={`${unreadCount} unread notifications`}
+              aria-label={`${unreadCount} recent unread notifications`}
             >
               <Bell className="h-5 w-5" />
               <span className="absolute top-1.5 right-1.5 flex h-2.5 w-2.5">

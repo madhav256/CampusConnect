@@ -1,10 +1,12 @@
 import {
   collection,
   doc,
+  getDocsFromServer,
   limit,
   onSnapshot,
   orderBy,
   query,
+  startAfter,
   updateDoc,
   deleteDoc,
   writeBatch,
@@ -147,15 +149,33 @@ export function compareNotificationsForFeed(a, b) {
   return (b.id || "").localeCompare(a.id || "");
 }
 
+export const NOTIFICATION_PAGE_SIZE = 30;
+
+function notificationPage(docs) {
+  const visible = docs.slice(0, NOTIFICATION_PAGE_SIZE);
+  const cursor = visible.at(-1) || null;
+  const createdAt = cursor?.data().createdAt;
+  // Snapshot cursor retains Firestore's implicit document-ID tie breaker and
+  // full timestamp precision even when the presentation sort differs.
+  const cursorKey = cursor ? JSON.stringify([cursor.id, createdAt?.seconds, createdAt?.nanoseconds]) : null;
+  return {
+    items: visible.map((snap) => normalizeNotification(snap.id, snap.data())).sort(compareNotificationsForFeed),
+    cursor,
+    cursorKey,
+    hasMore: docs.length > NOTIFICATION_PAGE_SIZE,
+  };
+}
+
 /**
  * Subscribes in real-time to the user's 30 most recent notifications.
  *
  * @param {string} userId - Recipient user UID
  * @param {function} callback - Receives array of normalized notification objects
  * @param {function} [onError] - Optional error handler
+ * @param {{paginate?: boolean}} [options] - Include one lookahead and raw cursor metadata for history
  * @returns {function} Unsubscribe function
  */
-export function subscribeToNotifications(userId, callback, onError) {
+export function subscribeToNotifications(userId, callback, onError, { paginate = false } = {}) {
   if (!userId) {
     callback([]);
     return () => {};
@@ -163,16 +183,14 @@ export function subscribeToNotifications(userId, callback, onError) {
 
   const firestore = requireDb();
   const notifRef = collection(firestore, "users", userId, "notifications");
-  const q = query(notifRef, orderBy("createdAt", "desc"), limit(30));
+  const q = query(notifRef, orderBy("createdAt", "desc"), limit(NOTIFICATION_PAGE_SIZE + (paginate ? 1 : 0)));
 
   return onSnapshot(
     q,
     (snapshot) => {
-      const items = snapshot.docs.map((docSnap) =>
-        normalizeNotification(docSnap.id, docSnap.data())
-      );
-      items.sort(compareNotificationsForFeed);
-      callback(items);
+      const page = notificationPage(snapshot.docs);
+      if (paginate) callback(page.items, page);
+      else callback(page.items);
     },
     (error) => {
       if (onError) {
@@ -182,6 +200,16 @@ export function subscribeToNotifications(userId, callback, onError) {
       }
     }
   );
+}
+
+/** Fetch a bounded older page with no persistent history listener. */
+export async function fetchOlderNotifications(userId, cursor) {
+  if (!userId || !cursor) return notificationPage([]);
+  const ref = collection(requireDb(), "users", userId, "notifications");
+  const snapshot = await getDocsFromServer(query(
+    ref, orderBy("createdAt", "desc"), startAfter(cursor), limit(NOTIFICATION_PAGE_SIZE + 1),
+  ));
+  return notificationPage(snapshot.docs);
 }
 
 /**

@@ -1,9 +1,10 @@
 import { Link } from "react-router-dom";
+import { UserPlus } from "lucide-react";
 import Card from "../ui/Card";
 import Avatar from "../ui/Avatar";
 import { CAMPUSES } from "../../data/campuses";
 
-export default function StudentCard({ user }) {
+export default function StudentCard({ user, isOwnProfile = false, onQuickConnect }) {
   const visibleSkills = Array.isArray(user?.skills) ? user.skills.slice(0, 3) : [];
   const remainingSkillsCount =
     Array.isArray(user?.skills) && user.skills.length > 3
@@ -19,6 +20,7 @@ export default function StudentCard({ user }) {
             <h3 className="truncate text-base font-semibold text-ink">
               {user?.displayName || "CampusConnect Student"}
             </h3>
+            {isOwnProfile && <span className="mt-1 text-xs font-medium text-ink-muted">Your profile</span>}
             <div className="mt-1 flex flex-wrap gap-1.5">
               {user?.campusId && (
                 <span
@@ -61,13 +63,20 @@ export default function StudentCard({ user }) {
         )}
       </div>
 
-      <div className="mt-6 border-t border-border-warm/60 pt-4">
+      <div className="mt-6 flex flex-wrap gap-2 border-t border-border-warm/60 pt-4">
         <Link
           to={`/users/${user?.uid}`}
-          className="inline-flex w-full items-center justify-center rounded-xl border border-border-warm bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:bg-stone-50 hover:text-terracotta-700 hover:border-stone-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
+          className="inline-flex min-w-fit flex-1 items-center justify-center rounded-xl border border-border-warm bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:bg-stone-50 hover:text-terracotta-700 hover:border-stone-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
         >
           View Profile
         </Link>
+        {!isOwnProfile && onQuickConnect && (
+          <button type="button" aria-label={`Connect with ${user.displayName}`}
+            onClick={() => onQuickConnect(user)}
+            className="inline-flex min-w-fit flex-1 items-center justify-center gap-1.5 rounded-xl bg-terracotta-600 px-3 py-2 text-sm font-medium text-white hover:bg-terracotta-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500">
+            <UserPlus className="h-4 w-4" aria-hidden="true" /> Connect
+          </button>
+        )}
       </div>
     </Card>
   );

@@ -125,6 +125,53 @@ test.describe("Connections & Relationships Regression (Unit 17.3)", () => {
     }
   });
 
+  test("quick connect opens one classmate panel, sends only on explicit click and shows current status", async ({ page }) => {
+    const a = E2E_USERS.studentA;
+    const c = E2E_USERS.studentC;
+    await resetMessagingPairAB();
+    try {
+      await loginAs(page, a);
+      await page.goto("/discover");
+      await expect(page.getByRole("heading", { name: c.displayName })).toBeVisible();
+      await expect(page.getByRole("button", { name: `Connect with ${a.displayName}` })).toHaveCount(0);
+      await page.getByRole("button", { name: `Connect with ${c.displayName}` }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("button", { name: "Send connection request" })).toBeVisible();
+      expect((await db.collection("connections").doc([a.uid,c.uid].sort().join("_")).get()).exists).toBe(false);
+      await dialog.getByRole("button", { name: "Send connection request" }).click();
+      await expect(dialog.getByText("Request sent", { exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByRole("button", { name: `Connect with ${c.displayName}` })).toBeFocused();
+      await page.getByRole("button", { name: `Connect with ${E2E_USERS.studentB.displayName}` }).click();
+      await expect(dialog.getByText("Connected", { exact: true })).toBeVisible();
+      await expect(dialog.getByRole("link", { name: "Message student" })).toHaveAttribute("href", `/messages/${a.uid}_${E2E_USERS.studentB.uid}`);
+      await dialog.getByRole("button", { name: "Done" }).click();
+      await page.getByRole("button", { name: `Connect with ${c.displayName}` }).click();
+      await expect(dialog.getByText("Request sent", { exact: true })).toBeVisible();
+    } finally {
+      await resetCleanPair(a.uid,c.uid);
+    }
+  });
+
+  test("quick connect accepts an existing incoming request from the directory", async ({ page }) => {
+    const a = E2E_USERS.studentA;
+    const c = E2E_USERS.studentC;
+    await createPendingRequest(c, a);
+    try {
+      await loginAs(page, a);
+      await page.goto("/discover");
+      await page.getByRole("button", { name: `Connect with ${c.displayName}` }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByText("Incoming request", { exact: true })).toBeVisible();
+      await dialog.getByRole("button", { name: "Accept request" }).click();
+      await expect(dialog.getByText("Connected", { exact: true })).toBeVisible();
+      expect((await db.collection("connections").doc([a.uid,c.uid].sort().join("_")).get()).data().status).toBe("accepted");
+    } finally {
+      await resetCleanPair(a.uid,c.uid);
+    }
+  });
+
   test("A4: View accepted connection and message link", async ({ page }) => {
     // Restore deterministic A-B accepted connection
     await resetMessagingPairAB();

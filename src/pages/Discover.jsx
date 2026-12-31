@@ -2,9 +2,11 @@ import { useState } from "react";
 import { Search, Users, X } from "lucide-react";
 import { DIRECTORY_LIMIT, useUserSearch } from "../hooks/useUserSearch";
 import { useOptionalCampus } from "../hooks/useCampus";
+import { useAuth } from "../hooks/useAuth";
 import Navbar from "../components/layout/Navbar";
 import PageContainer from "../components/layout/PageContainer";
 import StudentCard from "../components/search/StudentCard";
+import QuickConnectDialog from "../components/search/QuickConnectDialog";
 import Card from "../components/ui/Card";
 import EmptyState from "../components/ui/EmptyState";
 
@@ -16,10 +18,12 @@ function filterOptions(students, field, placeholder) {
 const selectClass = "w-full rounded-xl border border-border-warm bg-surface px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-terracotta-500/40";
 
 export default function Discover() {
+  const { user } = useAuth();
   const campusContext = useOptionalCampus();
   const campus = campusContext?.campus || null;
   const campusId = campusContext?.campusId || null;
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedStudent, setSelectedStudent] = useState(null);
   const [department, setDepartment] = useState("");
   const [year, setYear] = useState("");
   const { results, students = [], isLoading, error, debouncedTerm, retry } = useUserSearch(searchTerm, campusId);
@@ -138,12 +142,17 @@ export default function Discover() {
               />
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {visible.map((student) => <StudentCard key={student.uid} user={student} />)}
+                {visible.map((student) => <StudentCard key={student.uid} user={student}
+                  isOwnProfile={student.uid === user?.uid}
+                  onQuickConnect={user?.uid && campusId && student.campusId === campusId ? setSelectedStudent : undefined} />)}
               </div>
             )}
           </section>
         )}
       </PageContainer>
+      {selectedStudent && selectedStudent.uid !== user?.uid && (
+        <QuickConnectDialog key={selectedStudent.uid} student={selectedStudent} onClose={() => setSelectedStudent(null)} />
+      )}
     </div>
   );
 }

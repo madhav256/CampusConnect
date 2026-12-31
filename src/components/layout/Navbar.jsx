@@ -50,23 +50,23 @@ export default function Navbar() {
         Skip to main content
       </a>
 
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
         {/* Brand Logo & Campus Indicator */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
           <Link
             to="/dashboard"
-            className="flex items-center gap-2 rounded-lg font-serif text-2xl font-bold tracking-tight text-ink transition hover:text-stone-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
+            className="flex shrink-0 items-center gap-2 rounded-lg font-serif text-xl sm:text-2xl font-bold tracking-tight text-ink transition hover:text-stone-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
           >
             <span>Campus<span className="font-normal italic text-terracotta-600">Connect</span></span>
           </Link>
           {campus && (
             <span
               id="navbar-campus-badge"
-              className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700 border border-stone-200/80 shadow-xs"
+              className="hidden min-w-0 items-center gap-1.5 rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700 border border-stone-200/80 shadow-xs min-[375px]:inline-flex sm:px-2.5"
               title={campus.name}
             >
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
-              <span className="max-w-[140px] truncate">{campus.shortName || campus.name}</span>
+              <span className="max-w-[64px] truncate min-[430px]:max-w-[100px] sm:max-w-[140px]">{campus.shortName || campus.name}</span>
             </span>
           )}
         </div>
@@ -75,7 +75,7 @@ export default function Navbar() {
 
         {/* Desktop Navigation Links */}
         <nav
-          className="hidden items-center gap-1 md:flex"
+          className="hidden items-center gap-1 xl:flex"
           aria-label="Main Navigation"
         >
           {navItems.map((item) => (
@@ -88,7 +88,7 @@ export default function Navbar() {
               {item.hasBadge && unreadCount > 0 && (
                 <span
                   className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-terracotta-600 px-1.5 py-0.5 text-xs font-semibold text-white"
-                  aria-label={`${unreadCount} unread notifications`}
+                  aria-label={`${unreadCount} recent unread notifications`}
                 >
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
@@ -106,7 +106,7 @@ export default function Navbar() {
         </nav>
 
         {/* Desktop User Avatar Indicator */}
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-3 xl:flex">
           <Link
             to="/profile"
             className="flex items-center gap-2 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
@@ -121,7 +121,7 @@ export default function Navbar() {
         </div>
 
         {/* Mobile Message & Notification Badges + Hamburger */}
-        <div className="flex items-center gap-1 md:hidden">
+        <div className="flex shrink-0 items-center gap-1 xl:hidden">
           {messageUnreadCount > 0 && (
             <Link
               to="/messages"
@@ -140,7 +140,7 @@ export default function Navbar() {
             <Link
               to="/notifications"
               className="relative p-2 text-stone-600 hover:text-terracotta-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 rounded-lg"
-              aria-label={`${unreadCount} unread notifications`}
+              aria-label={`${unreadCount} recent unread notifications`}
             >
               <Bell className="h-5 w-5" />
               <span className="absolute top-1.5 right-1.5 flex h-2.5 w-2.5">
@@ -168,7 +168,7 @@ export default function Navbar() {
 
       {/* Mobile Navigation Drawer / Dropdown */}
       {mobileMenuOpen && (
-        <div className="border-b border-border-warm bg-surface px-4 pt-2 pb-4 shadow-sm md:hidden animate-slide-down">
+        <div className="border-b border-border-warm bg-surface px-4 pt-2 pb-4 shadow-sm xl:hidden animate-slide-down">
           <div className="mb-3 flex items-center gap-3 border-b border-border-warm/60 pb-3">
             <Avatar
               name={user?.name || user?.displayName}

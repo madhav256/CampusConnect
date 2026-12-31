@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   orderBy: vi.fn((field, dir) => ({ field, dir })),
   limit: vi.fn((n) => ({ limit: n })),
   onSnapshot: vi.fn(),
+  getDocsFromServer: vi.fn(),
+  startAfter: vi.fn((cursor) => ({ cursor })),
   updateDoc: vi.fn(),
   deleteDoc: vi.fn(),
   writeBatch: vi.fn(),
@@ -28,6 +30,8 @@ vi.mock("firebase/firestore", () => ({
   orderBy: mocks.orderBy,
   limit: mocks.limit,
   onSnapshot: mocks.onSnapshot,
+  getDocsFromServer: mocks.getDocsFromServer,
+  startAfter: mocks.startAfter,
   updateDoc: mocks.updateDoc,
   deleteDoc: mocks.deleteDoc,
   writeBatch: mocks.writeBatch,
@@ -36,6 +40,7 @@ vi.mock("firebase/firestore", () => ({
 import {
   normalizeNotification,
   subscribeToNotifications,
+  fetchOlderNotifications,
   markNotificationAsRead,
   markAllNotificationsAsRead,
   deleteNotification,
@@ -284,6 +289,38 @@ describe("notificationService", () => {
       errCb(error);
 
       expect(onErr).toHaveBeenCalledWith(error);
+    });
+  });
+
+  describe("notification cursor history", () => {
+    const docs = Array.from({ length: 31 }, (_, i) => ({
+      id: String(i).padStart(2, "0"),
+      data: () => ({ createdAt: { seconds: 100, nanoseconds: 1, toDate: () => new Date(100000) },
+        type: "event_waitlist_offer", offerAttempt: i }),
+    }));
+
+    it("retains the last raw document cursor despite causal presentation sorting", () => {
+      let next;
+      mocks.onSnapshot.mockImplementation((_q, callback) => { next = callback; return vi.fn(); });
+      const callback = vi.fn();
+      subscribeToNotifications("owner", callback, vi.fn(), { paginate: true });
+      next({ docs });
+      expect(mocks.limit).toHaveBeenCalledWith(31);
+      const [items, page] = callback.mock.calls[0];
+      expect(items).toHaveLength(30);
+      expect(items[0].id).toBe("29");
+      expect(page.cursor).toBe(docs[29]);
+      expect(page.hasMore).toBe(true);
+    });
+
+    it("loads one older page scoped to the inbox using the raw cursor", async () => {
+      mocks.getDocsFromServer.mockResolvedValue({ docs: docs.slice(30) });
+      const page = await fetchOlderNotifications("owner", docs[29]);
+      expect(mocks.collection).toHaveBeenCalledWith(mocks.mockDb, "users", "owner", "notifications");
+      expect(mocks.startAfter).toHaveBeenCalledWith(docs[29]);
+      expect(mocks.limit).toHaveBeenCalledWith(31);
+      expect(page.items.map((item) => item.id)).toEqual(["30"]);
+      expect(page.hasMore).toBe(false);
     });
   });
 

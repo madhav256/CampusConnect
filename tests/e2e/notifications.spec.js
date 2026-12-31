@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { Timestamp } from "firebase-admin/firestore";
 import { E2E_USERS } from "./fixtures/testUsers.js";
 import { loginAs } from "./helpers/auth.js";
 import {
+  db,
   resetCleanPair,
   createPendingRequest,
 } from "./helpers/firestoreState.js";
@@ -87,4 +89,47 @@ test.describe("Notifications Regression (Unit 17.3)", () => {
     await expect(page.getByText(E2E_USERS.studentA.displayName)).toBeVisible();
     await expect(page.locator(`#btn-message-${E2E_USERS.studentA.uid}`)).toBeVisible();
   });
+  test("Loads older notifications with timestamp ties and preserves read updates", async ({ page }) => {
+    const recipient = E2E_USERS.studentC.uid;
+    const ref = db.collection("users").doc(recipient).collection("notifications");
+    const ids = Array.from({ length: 35 }, (_, i) => `history-${String(i).padStart(2, "0")}`);
+    const latest = "history-newest";
+    const time = Timestamp.fromMillis(Date.now() + 86400000);
+    const record = (id, createdAt) => ({
+      id, recipientId: recipient, actorId: E2E_USERS.studentA.uid,
+      actorName: `History actor ${id}`, actorAvatar: null,
+      type: "connection_accepted", referenceId: "history-fixture",
+      isRead: false, createdAt,
+    });
+    const batch = db.batch();
+    ids.forEach((id) => batch.set(ref.doc(id), record(id, time)));
+    await batch.commit();
+    try {
+      await loginAs(page, E2E_USERS.studentC);
+      await page.goto("/notifications");
+      const older = page.getByTestId("notification-history-00");
+      await expect(page.getByTestId("notification-history-34")).toBeVisible();
+      await expect(older).toHaveCount(0);
+      await page.getByRole("button", { name: "Load older notifications" }).click();
+      await expect(older).toBeVisible();
+      await expect(page.getByTestId(/^notification-history-\d{2}$/)).toHaveCount(35);
+      await older.getByRole("button", { name: "Mark as read" }).click();
+      await expect(older.getByLabel("Unread notification", {exact:true})).toHaveCount(0);
+      expect((await ref.doc(ids[0]).get()).data().isRead).toBe(true);
+
+      // An incoming item shifts the live cursor: reset history instead of
+      // combining an outdated cursor with a new head and silently skipping rows.
+      await ref.doc(latest).set(record(latest, Timestamp.fromMillis(time.toMillis() + 1)));
+      await expect(page.getByTestId(`notification-${latest}`)).toBeVisible();
+      await expect(page.getByRole("status")).toContainText("Recent notifications changed");
+      await page.getByRole("button", {name:"Load older notifications"}).click();
+      await expect(page.getByTestId(/^notification-history-\d{2}$/)).toHaveCount(35);
+      await expect(older.getByLabel("Unread notification", {exact:true})).toHaveCount(0);
+    } finally {
+      const cleanup = db.batch();
+      [...ids, latest].forEach((id) => cleanup.delete(ref.doc(id)));
+      await cleanup.commit();
+    }
+  });
+
 });

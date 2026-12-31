@@ -51,6 +51,7 @@ vi.mock("../../src/hooks/useUserProfile", () => ({
 }));
 
 vi.mock("../../src/hooks/useUserSearch", () => ({
+  DIRECTORY_LIMIT: 100,
   useUserSearch: (...args) => mocks.useUserSearch(...args),
 }));
 

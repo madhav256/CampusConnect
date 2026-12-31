@@ -210,7 +210,7 @@ The application selectively uses Firestore `onSnapshot` for:
 - the current user's waitlist member document (`eventWaitlistMembers/{eventId}_{userId}`);
 - the current user's assigned waitlist slot (`eventWaitlistSlots/{eventId}_{seq}`).
 
-Each subscription is owned by a hook or service caller and is cleaned up on unmount.
+Each subscription is owned by a hook or service caller and is cleaned up on unmount. Auth startup gates route rendering until the session is resolved and offers an explicit retry on initialization failure; late persistence completions cannot attach a listener after cleanup. A root error boundary includes the context providers. Campus identity waits for a server-confirmed private profile, discards stale metadata across account/tenant changes and exposes a retry on failure. Protected page state is keyed by user and confirmed campus; a failed identity lookup does not mount campus-scoped queries.
 
 ### Bounded reads and caching
 
@@ -219,7 +219,7 @@ The current read limits are deliberate MVP safeguards:
 - feed: newest 10 posts loaded initially with a real-time listener for newer posts, plus cursor-based pagination for older posts;
 - messaging: newest 25 messages loaded initially for an active thread with real-time updates, plus cursor pagination for older messages; conversations list bounded to newest 50 active conversations ordered by updatedAt;
 - directory: newest 100 discoverable users fetched from `directoryIndex` ordered by `updatedAt`;
-- notifications: newest 30 notifications ordered by `createdAt`;
+- notifications: newest 30 live notifications ordered by `createdAt`; the history page fetches older snapshots through document cursors in 30-item pages (one lookahead), invalidating loaded history if the live page boundary shifts;
 - search: 300 ms input debounce, followed by client-side filtering across display name, department, year, and skills over discoverable directory documents;
 - directory result cache: two-minute module-level cache in `userService.js`. External search infrastructure will be considered only when actual directory growth or observed query latency demonstrates a concrete need.
 
@@ -404,7 +404,7 @@ The recruiter demo uses a normal Firebase Auth account configured through `VITE_
 - 1,032 unit tests across 55 files (+ 16 Cloud Functions boundary tests = 1,048 total), 579 Firestore Emulator rules tests across 16 suites (including TC-01 through TC-91), and 16 Playwright E2E spec files (76 passing tests) are active.
 - Email verification is not required after sign-up.
 - Non-discoverable students are excluded from `directoryIndex` search queries; authenticated direct public profile reads (`/users/:uid`) remain accessible by design.
-- Notifications are bounded to the newest 30 items rather than cursor-paginated.
+- Notification navbar badges are bounded to the newest 30 visible items; the history page counts and mark-read actions cover loaded, preference-visible notifications only. Older pages are snapshots, not listeners.
 - No media upload or Firebase Storage integration exists.
 - No post editing, post sharing, post search, bookmarks, marketplace, or direct account deletion exists.
 - Within the Event domain, ticketing, QR check-in, verified attendance, payment processing, calendar sync, push notifications, and event comments remain deferred.

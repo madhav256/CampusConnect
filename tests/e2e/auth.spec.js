@@ -17,6 +17,29 @@ test.describe("Milestone 17 — Unit 17.2: Authentication & Route Protection", (
     }
   });
 
+  test("Auth startup recovers from a failed initialization", async ({ page }) => {
+    // Inject a one-time service failure in the Vite development module only.
+    // No application debug switch or production auth configuration changes.
+    await page.addInitScript(() => { window.__testAuthStartupFailure = true; });
+    await page.route(/\/src\/services\/authService\.js(?:\?.*)?$/, async (route) => {
+      const original = await route.fetch();
+      const body = await original.text();
+      const marker = "function configureAuthPersistence() {";
+      expect(body).toContain(marker);
+      await route.fulfill({response: original, body: body.replace(marker,
+        marker + ' if (window.__testAuthStartupFailure) { return Promise.reject(new Error("Injected startup failure")); }'),
+      });
+    });
+    await page.goto("/");
+    await expect(page.getByRole("heading", {name:"Unable to connect"})).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText("Check your connection and try again");
+    await expect(page.locator("#login-email")).toHaveCount(0);
+    await page.evaluate(() => { window.__testAuthStartupFailure = false; });
+    await page.getByRole("button", {name:"Try again"}).click();
+    await expect(page.getByRole("heading", {name:/sign in to campusconnect/i})).toBeVisible();
+    await expect(page.locator("#login-email")).toBeVisible();
+  });
+
   test("Test B: displays error message and blocks access on invalid credentials", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: /sign in to campusconnect/i })).toBeVisible();

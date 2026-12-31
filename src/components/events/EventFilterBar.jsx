@@ -34,15 +34,15 @@ export default function EventFilterBar({
   return (
     <div
       data-testid="event-filter-bar"
-      className="space-y-4 rounded-2xl border border-border-warm bg-surface/60 p-4 shadow-xs"
+      className="space-y-3 rounded-2xl border border-border-warm bg-surface/60 p-3 shadow-xs sm:p-4"
     >
       {/* Top Row: Time Range Tabs + Community Filter + Reset */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-end">
         {/* Time Scope Tabs */}
         <div
           role="tablist"
           aria-label="Filter events by time scope"
-          className="inline-flex rounded-xl bg-stone-100 p-1 border border-border-warm/80"
+          className="col-span-2 grid min-w-0 grid-cols-3 rounded-xl border border-border-warm/80 bg-stone-100 p-1 lg:col-span-1"
         >
           <button
             type="button"
@@ -50,7 +50,7 @@ export default function EventFilterBar({
             aria-selected={timeRange === "upcoming"}
             data-testid="time-tab-upcoming"
             onClick={() => onTimeRangeChange?.("upcoming")}
-            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 ${
+            className={`min-w-0 rounded-lg px-1 py-2 text-xs font-semibold sm:px-4 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 ${
               timeRange === "upcoming"
                 ? "bg-surface text-ink shadow-xs"
                 : "text-stone-600 hover:text-ink"
@@ -64,7 +64,7 @@ export default function EventFilterBar({
             aria-selected={timeRange === "past"}
             data-testid="time-tab-past"
             onClick={() => onTimeRangeChange?.("past")}
-            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 ${
+            className={`min-w-0 rounded-lg px-1 py-2 text-xs font-semibold sm:px-4 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 ${
               timeRange === "past"
                 ? "bg-surface text-ink shadow-xs"
                 : "text-stone-600 hover:text-ink"
@@ -78,7 +78,7 @@ export default function EventFilterBar({
             aria-selected={timeRange === "going"}
             data-testid="time-tab-going"
             onClick={() => onTimeRangeChange?.("going")}
-            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 ${
+            className={`min-w-0 rounded-lg px-1 py-2 text-xs font-semibold sm:px-4 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 ${
               timeRange === "going"
                 ? "bg-surface text-ink shadow-xs"
                 : "text-stone-600 hover:text-ink"
@@ -88,47 +88,48 @@ export default function EventFilterBar({
           </button>
         </div>
 
-        {/* Right controls: Community dropdown + optional Reset */}
-        <div className="flex items-center gap-3">
-          {communityOptions.length > 0 && (
-            <div className="flex items-center gap-2">
-              <label htmlFor="community-filter-select" className="text-xs font-medium text-ink-muted">
-                Community:
-              </label>
-              <select
-                id="community-filter-select"
-                data-testid="community-filter-select"
-                value={selectedCommunity}
-                onChange={(e) => onCommunityChange?.(e.target.value)}
-                className="rounded-xl border border-border-warm bg-surface px-3 py-1.5 text-xs font-medium text-ink shadow-xs transition focus:border-terracotta-600 focus:outline-none focus:ring-2 focus:ring-terracotta-500/20"
-                aria-label="Filter by sponsoring community"
-              >
-                <option value="all">All Communities</option>
-                {communityOptions.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {hasActiveFilters && onReset && (
-            <button
-              type="button"
-              data-testid="reset-filters-btn"
-              onClick={onReset}
-              className="text-xs font-semibold text-terracotta-600 hover:text-terracotta-700 hover:underline focus:outline-none"
-            >
-              Reset Filters
-            </button>
-          )}
+        {/* On phones/tablets, use a labelled select rather than hiding categories
+            behind a horizontally scrolling strip. Desktop keeps the quick pills. */}
+        <div className="min-w-0 lg:hidden">
+          <label htmlFor="mobile-category-select" className="mb-1 block text-xs font-medium text-ink-muted">
+            Category
+          </label>
+          <select id="mobile-category-select" data-testid="mobile-category-select"
+            value={selectedCategory}
+            onChange={(e) => onCategoryChange?.(e.target.value)}
+            className="w-full min-w-0 rounded-xl border border-border-warm bg-surface px-2 py-2.5 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-terracotta-500/30">
+            {EVENT_CATEGORY_FILTER_OPTIONS.map((cat) => <option key={cat.id} value={cat.id}>{cat.label}</option>)}
+          </select>
         </div>
+
+        <div className="min-w-0 lg:justify-self-end lg:w-full lg:max-w-72">
+          <label htmlFor="community-filter-select" className="mb-1 block text-xs font-medium text-ink-muted">
+            Community
+          </label>
+          <select id="community-filter-select" data-testid="community-filter-select"
+            value={selectedCommunity}
+            onChange={(e) => onCommunityChange?.(e.target.value)}
+            aria-label="Filter by sponsoring community"
+            disabled={communityOptions.length === 0 && selectedCommunity === "all"}
+            className="w-full min-w-0 rounded-xl border border-border-warm bg-surface px-2 py-2.5 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 disabled:opacity-60">
+            <option value="all">All Communities</option>
+            {selectedCommunity !== "all" && !communityOptions.some((c) => c.id === selectedCommunity) && (
+              <option value={selectedCommunity}>Selected community (no events)</option>
+            )}
+            {communityOptions.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </div>
+        {hasActiveFilters && onReset && (
+          <button type="button" data-testid="reset-filters-btn" onClick={onReset}
+            className="col-span-2 justify-self-end rounded-lg px-2 py-2 text-xs font-semibold text-terracotta-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 lg:col-span-1">
+            Reset Filters
+          </button>
+        )}
       </div>
 
       {/* Bottom Row: Category Filter Pills */}
       <div
-        className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5 no-scrollbar"
+        className="hidden flex-wrap items-center gap-2 pt-0.5 lg:flex"
         role="tablist"
         aria-label="Filter events by category"
       >

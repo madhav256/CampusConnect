@@ -21,8 +21,8 @@ export default function CommunityHero({
 }) {
   if (!community) return null;
 
-  const memberCount = Number(community?.stats?.memberCount) || 0;
-  const postCount = Number(community?.stats?.postCount) || 0;
+  const memberCount = community?.stats?.memberCount ?? null;
+  const postCount = community?.stats?.postCount ?? null;
   const campusName =
     (community?.campusId && CAMPUSES[community.campusId]?.shortName) ||
     community?.campusId ||
@@ -164,7 +164,7 @@ export default function CommunityHero({
             className="flex items-center gap-2"
           >
             <Users className="h-4 w-4 text-stone-400" aria-hidden="true" />
-            <span className="text-ink font-semibold">{memberCount}</span>
+            <span className="text-ink font-semibold">{memberCount ?? "—"}</span>
             <span>{memberCount === 1 ? "member" : "members"}</span>
           </div>
 
@@ -173,7 +173,7 @@ export default function CommunityHero({
             className="flex items-center gap-2"
           >
             <MessageSquare className="h-4 w-4 text-stone-400" aria-hidden="true" />
-            <span className="text-ink font-semibold">{postCount}</span>
+            <span className="text-ink font-semibold">{postCount ?? "—"}</span>
             <span>{postCount === 1 ? "post" : "posts"}</span>
           </div>
         </div>

@@ -179,12 +179,12 @@ Renders an in-app notification with actor avatar, title, relative timestamp, unr
 
 ## Communities (`src/components/community/`)
 
-- **`CommunityCard.jsx`:** Directory card displaying community name, category, member count, description, and link.
+- **`CommunityCard.jsx`:** Directory card displaying community name, category, member count, description, and link. The directory and detail page use tenant-scoped read-time Firestore counts (active memberships and posts), refreshed on entry, explicit refresh, and successful local membership/post mutations on detail. Unavailable counts display a dash, not misleading seeded totals. No periodic polling or writable counter fields.
 - **`CommunityCategoryBadge.jsx`:** Categorical badge with distinct palette per category.
 - **`CommunityGrid.jsx`:** Responsive grid container for community cards.
 - **`CommunityHero.jsx`:** Community header banner with name, badges, member count, and Join/Leave button.
 - **`CommunityMembersPreview.jsx`:** Member avatars preview list with role chips.
-- **`CommunityModerationPanel.jsx`:** Leadership panel for managing roles and membership status.
+- **`CommunityModerationPanel.jsx`:** Leadership panel for managing roles and membership status. Displays same-campus public profile names and avatars; membership IDs remain action identifiers, not display labels. Missing profiles use a neutral student label. The ordinary member preview includes active members only; profile reads are limited to visible preview rows or the existing moderation roster, cached per view, and do not alter membership authority.
 - **`CommunityPostComposer.jsx`:** Community-scoped post composer.
 - **`CommunityPostFeed.jsx`:** Filtered community discussion feed.
 

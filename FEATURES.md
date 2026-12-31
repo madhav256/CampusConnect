@@ -12,7 +12,7 @@ This document distinguishes shipped behavior from deferred ideas. A feature is m
 - Email/password login.
 - Browser-local Firebase Auth persistence.
 - Logout.
-- Password reset email.
+- Dedicated password recovery form on the login page, with privacy-preserving confirmation, accessible feedback, and Firebase-hosted reset links. Production email-enumeration protection and delivery configuration require separate deployment verification.
 - Auth initialization through `onAuthStateChanged`.
 - Protected routes through `ProtectedRoute`.
 - Public not-found and authenticated not-found navigation.

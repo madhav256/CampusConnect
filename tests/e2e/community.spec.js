@@ -23,6 +23,8 @@ test.describe("Milestone 19 — Unit 19.7: Community Discovery & Feed Interactio
     // 3. Click the Apex AI & Robotics Society card to navigate to detail
     const aiClubCard = page.locator("[data-testid='community-card-apex-ai-club']");
     await expect(aiClubCard).toBeVisible();
+    await expect(aiClubCard.getByTestId("community-card-members")).toHaveText(/^[0-9]+ members?$/);
+    await expect(aiClubCard.getByTestId("community-card-posts")).toHaveText(/^[0-9]+ posts?$/);
     await aiClubCard.click();
 
     // 4. Verify landing on /communities/apex-ai-club
@@ -32,6 +34,13 @@ test.describe("Milestone 19 — Unit 19.7: Community Discovery & Feed Interactio
     // 5. Verify active member sees the post composer
     const composerTextarea = page.locator("#community-post-content");
     await expect(composerTextarea).toBeVisible();
+
+    // Count before creation, from the server rather than seeded metadata.
+    const memberCount = page.getByTestId("community-stat-members");
+    const postCount = page.getByTestId("community-stat-posts");
+    await expect(memberCount).toHaveText(/^\d+$/);
+    await expect(postCount).toHaveText(/^\d+$/);
+    const previousPosts = Number(await postCount.textContent());
 
     // 6. Submit a unique community post
     const uniqueCommunityPost = `Robotics Autonomous Rover Update - ${Date.now()}`;
@@ -43,6 +52,7 @@ test.describe("Milestone 19 — Unit 19.7: Community Discovery & Feed Interactio
     // 7. Verify post appears in the community feed
     const communityFeed = page.locator("[data-testid='community-feed']");
     await expect(communityFeed.getByText(uniqueCommunityPost)).toBeVisible();
+    await expect(postCount).toHaveText(String(previousPosts + 1));
 
     // 8. Verify composer resets to empty
     await expect(page.locator("#community-post-content")).toHaveValue("");
@@ -81,6 +91,8 @@ test.describe("Milestone 19 — Unit 19.7: Community Discovery & Feed Interactio
     // 4. Verify member e2e-student-b is listed
     const memberRow = page.locator("[data-testid='moderation-member-row-e2e-student-b']");
     await expect(memberRow).toBeVisible();
+    await expect(memberRow.getByTestId("moderation-member-name-e2e-student-b")).toHaveText(E2E_USERS.studentB.displayName);
+    await expect(page.getByTestId("member-row-e2e-student-b")).toContainText(E2E_USERS.studentB.displayName);
 
     // 5. Admin promotes student-b to moderator
     const promoteBtn = page.locator("[data-testid='promote-moderator-e2e-student-b']");

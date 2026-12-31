@@ -31,6 +31,48 @@ test.describe("Milestone 17 — Unit 17.2: Authentication & Route Protection", (
     await expect(page.getByRole("heading", { name: /sign in to campusconnect/i })).toBeVisible();
   });
 
+  test("Password recovery validates input and hides account existence", async ({ page, request }) => {
+    await page.goto("/");
+    await page.locator("#login-email").fill(E2E_USERS.studentA.email);
+    await page.locator("#login-password").fill("temporary-password");
+    await page.getByRole("button", { name: "Forgot your password?" }).click();
+
+    await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+    const email = page.locator("#recovery-email");
+    const submit = page.getByRole("button", { name: "Send reset link" });
+    await expect(email).toBeFocused();
+    await expect(email).toHaveValue(E2E_USERS.studentA.email);
+    await expect(page.locator("#login-password")).toHaveCount(0);
+
+    await email.fill("");
+    await submit.click();
+    await expect(email).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText("Enter your email before requesting a reset link.")).toBeVisible();
+    await email.fill("not-an-email");
+    await submit.click();
+    await expect(page.getByText("Enter a valid email address.")).toBeVisible();
+
+    // Real Auth emulator request. The emulator never emails real users.
+    await email.fill(E2E_USERS.studentA.email);
+    await submit.click();
+    const confirmation = page.getByRole("status");
+    const expected = "If an account exists for that email, a password reset link will arrive shortly. Check your inbox and spam folder.";
+    await expect(confirmation).toHaveText(expected);
+    const codes = await request.get("http://localhost:9099/emulator/v1/projects/demo-campusconnect-rules-test/oobCodes");
+    expect(codes.ok()).toBe(true);
+    const { oobCodes } = await codes.json();
+    expect(oobCodes.some((code) => code.email === E2E_USERS.studentA.email && code.requestType === "PASSWORD_RESET")).toBe(true);
+
+    // Unknown addresses get exactly the same confirmation in the application.
+    await email.fill("nonexistent-recovery-user@example.test");
+    await submit.click();
+    await expect(confirmation).toHaveText(expected);
+    await page.getByRole("button", { name: "Back to sign in" }).click();
+    await expect(page.getByRole("heading", { name: /sign in to campusconnect/i })).toBeVisible();
+    await expect(page.locator("#login-password")).toHaveValue("");
+    await expect(page.getByRole("button", { name: "Forgot your password?" })).toBeFocused();
+  });
+
   test("Test C: successfully signs out through settings and clears authenticated session", async ({ page }) => {
     // 1. Authenticate as student A
     await loginAs(page, E2E_USERS.studentA);

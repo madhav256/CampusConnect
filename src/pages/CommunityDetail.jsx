@@ -9,6 +9,8 @@ import { useState, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, RefreshCw, AlertCircle, Sparkles, Building2, Plus } from "lucide-react";
 import { useCommunity } from "../hooks/useCommunity";
+import { useAuth } from "../hooks/useAuth";
+import { useCommunityCounts } from "../hooks/useCommunityCounts";
 import { useCommunityMembers } from "../hooks/useCommunityMembers";
 import { useEvents } from "../hooks/useEvents";
 import { useMyRsvps } from "../hooks/useMyRsvps";
@@ -45,8 +47,11 @@ export default function CommunityDetail() {
     leave,
     updateRole,
     updateStatus,
-  } = useCommunityMembers(communityId);
+  } = useCommunityMembers(communityId, undefined, { hydrateProfiles: true });
 
+  const { user } = useAuth();
+  const counts = useCommunityCounts(community?.id === communityId ? [community] : [], user?.uid);
+  const stats = counts.statsFor(community);
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [actionError, setActionError] = useState(null);
   const [activeTab, setActiveTab] = useState("discussion");
@@ -76,6 +81,7 @@ export default function CommunityDetail() {
       setIsActionLoading(true);
       setActionError(null);
       await join(community.campusId);
+      counts.refresh();
     } catch (err) {
       setActionError(err?.message || "Failed to join community.");
     } finally {
@@ -88,6 +94,7 @@ export default function CommunityDetail() {
       setIsActionLoading(true);
       setActionError(null);
       await leave();
+      counts.refresh();
     } catch (err) {
       setActionError(err?.message || "Failed to leave community.");
     } finally {
@@ -202,7 +209,7 @@ export default function CommunityDetail() {
 
           {/* Hero Section */}
           <CommunityHero
-            community={community}
+            community={{ ...community, stats }}
             isMember={isMember}
             isAdmin={isAdmin}
             onJoin={handleJoin}
@@ -252,13 +259,15 @@ export default function CommunityDetail() {
                 <h2 className="font-serif text-base font-bold text-ink border-b border-border-warm/60 pb-2">
                   Community Stats
                 </h2>
+                <button type="button" onClick={counts.refresh} disabled={counts.isLoading} data-testid="refresh-community-counts" className="text-xs text-terracotta-600 hover:underline disabled:opacity-50">{counts.isLoading ? "Loading counts…" : "Refresh counts"}</button>
+                <p className="text-xs text-ink-muted">Counts reflect the last refresh; — means unavailable.</p>
                 <div className="grid grid-cols-2 gap-4 text-center">
                   <div className="rounded-xl bg-stone-50 p-3 border border-border-warm/60">
                     <div
                       data-testid="community-stat-members"
                       className="font-serif text-2xl font-bold text-ink"
                     >
-                      {Number(community?.stats?.memberCount) || 0}
+                      {stats.memberCount ?? "—"}
                     </div>
                     <div className="text-xs font-medium text-ink-muted">Members</div>
                   </div>
@@ -268,7 +277,7 @@ export default function CommunityDetail() {
                       data-testid="community-stat-posts"
                       className="font-serif text-2xl font-bold text-ink"
                     >
-                      {Number(community?.stats?.postCount) || 0}
+                      {stats.postCount ?? "—"}
                     </div>
                     <div className="text-xs font-medium text-ink-muted">Posts</div>
                   </div>
@@ -288,7 +297,7 @@ export default function CommunityDetail() {
               isModerator={isModerator}
               isAdmin={isAdmin}
               onUpdateRole={updateRole}
-              onUpdateStatus={updateStatus}
+              onUpdateStatus={async (...args) => { await updateStatus(...args); counts.refresh(); }}
             />
           )}
 
@@ -366,6 +375,7 @@ export default function CommunityDetail() {
             <CommunityPostComposer
               community={community}
               isMember={isMember}
+              onPosted={counts.refresh}
             />
 
             {/* Community Feed */}
@@ -373,6 +383,7 @@ export default function CommunityDetail() {
               community={community}
               isMember={isMember}
               canModerate={isModerator}
+              onDeleted={counts.refresh}
             />
           </div>
 

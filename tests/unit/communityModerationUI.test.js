@@ -113,6 +113,16 @@ describe("Milestone 19 — Unit 19.8: Community Moderation UI", () => {
       expect(roleBadge.props.children).toBe("Moderator");
     });
 
+    it("displays public names and a neutral fallback instead of member IDs", () => {
+      const { result } = renderComponent(CommunityModerationPanel, {
+        members: [{ ...mockMembers[0], displayName: "Alex Chen" }, mockMembers[1]],
+        isModerator: true,
+        isAdmin: true,
+      });
+      expect(findByTestId(result.current, "moderation-member-name-user-admin").props.children).toBe("Alex Chen");
+      expect(findByTestId(result.current, "moderation-member-name-user-mod").props.children).toBe("CampusConnect Student");
+    });
+
     it("renders admin badge and admin controls when user is an admin", () => {
       const { result } = renderComponent(CommunityModerationPanel, {
         community: COMMUNITY_APEX_AI,

@@ -48,6 +48,10 @@ vi.mock("../../src/hooks/useCommunities", () => ({
   useCommunities: (...args) => mocks.useCommunities(...args),
 }));
 
+vi.mock("../../src/hooks/useCommunityCounts", () => ({
+  useCommunityCounts: () => ({ statsFor: () => ({ memberCount: 2, postCount: 1 }), refresh: vi.fn(), isLoading: false }),
+}));
+
 vi.mock("react-router-dom", () => ({
   Link: ({ to, children, ...props }) => React.createElement("a", { href: to, ...props }, children),
   NavLink: ({ to, children, ...props }) => React.createElement("a", { href: to, ...props }, children),
@@ -275,6 +279,7 @@ describe("Milestone 19 — Unit 19.5: Community UI Components & Discovery Page",
       const grid = findInReactTree(result.current, (n) => n.type === CommunityGrid);
       expect(grid).not.toBeNull();
       expect(grid.props.communities.map((c) => c.id)).toEqual([COMMUNITY_APEX_AI.id]);
+      expect(grid.props.communities[0].stats).toEqual({ memberCount: 2, postCount: 1 });
     });
 
     it("filters communities by category filter tab", () => {

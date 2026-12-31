@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { E2E_USERS } from "./fixtures/testUsers.js";
 import { loginAs, logout } from "./helpers/auth.js";
+import { db } from "./helpers/firestoreState.js";
 
 test.describe("Milestone 18 — Unit 18.5: Multi-Tenancy & Campus Isolation E2E Suite", () => {
   test("Test 1: Registration flow captures selected campus and renders campus identity in Navbar and Profile", async ({
@@ -67,6 +68,26 @@ test.describe("Milestone 18 — Unit 18.5: Multi-Tenancy & Campus Isolation E2E 
     const navbarBadge = page.locator("#navbar-campus-badge");
     await expect(navbarBadge).toBeVisible();
     await expect(navbarBadge).toContainText("St. Jude");
+  });
+
+  test("Live campus reassignment replaces tenant-scoped content without a page reload", async ({ page }) => {
+    await loginAs(page, E2E_USERS.studentA);
+    await expect(page.getByText("Welcome to the CampusConnect E2E test environment!")).toBeVisible();
+    const profile = db.collection("users").doc(E2E_USERS.studentA.uid);
+
+    try {
+      // Emulator admin simulates an institutional reassignment, not a client write.
+      await profile.update({ campusId: E2E_USERS.studentStJude.campusId });
+      await expect(page.locator("#navbar-campus-badge")).toContainText("St. Jude");
+      await expect(page.getByText("Welcome to the St. Jude University community feed!")).toBeVisible();
+      await expect(page.getByText("Welcome to the CampusConnect E2E test environment!")).toHaveCount(0);
+      expect(page.url()).toContain("/dashboard");
+    } finally {
+      await profile.update({ campusId: E2E_USERS.studentA.campusId });
+    }
+    await expect(page.locator("#navbar-campus-badge")).toContainText("Apex Tech");
+    await expect(page.getByText("Welcome to the CampusConnect E2E test environment!")).toBeVisible();
+    await expect(page.getByText("Welcome to the St. Jude University community feed!")).toHaveCount(0);
   });
 
   test("Test 3: Discover student directory isolates search results by campus tenant", async ({ page }) => {

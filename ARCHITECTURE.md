@@ -210,7 +210,7 @@ The application selectively uses Firestore `onSnapshot` for:
 - the current user's waitlist member document (`eventWaitlistMembers/{eventId}_{userId}`);
 - the current user's assigned waitlist slot (`eventWaitlistSlots/{eventId}_{seq}`).
 
-Each subscription is owned by a hook or service caller and is cleaned up on unmount. Auth startup gates route rendering until the session is resolved and offers an explicit retry on initialization failure; late persistence completions cannot attach a listener after cleanup. A root error boundary includes the context providers.
+Each subscription is owned by a hook or service caller and is cleaned up on unmount. Auth startup gates route rendering until the session is resolved and offers an explicit retry on initialization failure; late persistence completions cannot attach a listener after cleanup. A root error boundary includes the context providers. Campus identity waits for a server-confirmed private profile, discards stale metadata across account/tenant changes and exposes a retry on failure. Protected page state is keyed by user and confirmed campus; a failed identity lookup does not mount campus-scoped queries.
 
 ### Bounded reads and caching
 

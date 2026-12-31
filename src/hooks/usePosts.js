@@ -47,6 +47,7 @@ export function usePosts(options = {}) {
   const postsDocsRef = useRef([]);
   // Ref to hold the unsubscribe function for the range listener
   const rangeListenerUnsubscribeRef = useRef(null);
+  const feedGenerationRef = useRef(0);
 
   // UseEffect to keep postsDocsRef in sync
   useEffect(() => {
@@ -80,12 +81,15 @@ export function usePosts(options = {}) {
   // Initialize: fetch first page deterministically, then set up listeners
   const initialize = useCallback(async () => {
     if (!user) return;
+    const generation = ++feedGenerationRef.current;
+    const isCurrent = () => feedGenerationRef.current === generation;
 
     try {
       // Reset state
       setPostsDocs([]);
       setPostUpdates(new Map());
       setHasMorePosts(true);
+      setIsFetchingOlder(false);
       setError(null);
       setIsInitialLoading(true);
       setIsInitialError(false);
@@ -106,6 +110,7 @@ export function usePosts(options = {}) {
 
       // Fetch the first page deterministically
       const firstPageDocs = await fetchOlderPosts(POSTS_PER_PAGE, null, postOptions);
+      if (!isCurrent()) return;
 
       setPostsDocs(firstPageDocs);
 
@@ -116,6 +121,7 @@ export function usePosts(options = {}) {
         // Set up listener for newer posts (posts with timestamp greater than newestDoc)
         const unsubscribeNormal = subscribeToNewerPosts(
           (newerDocsSnapshot) => {
+            if (!isCurrent()) return;
             // Functional state update to handle multiple documents, update pending snapshots, and deduplicate
             setPostsDocs(prev => {
               const snapshotMap = new Map(newerDocsSnapshot.map(doc => [doc.id, doc]));
@@ -139,6 +145,7 @@ export function usePosts(options = {}) {
             });
           },
           (err) => {
+            if (!isCurrent()) return;
             console.error("Error subscribing to newer posts:", err);
             setError(() => "Failed to load new posts.");
           },
@@ -169,6 +176,7 @@ export function usePosts(options = {}) {
                 endBefore(newestDoc)
               );
         const catchUpSnapshot = await getDocs(catchUpQuery);
+        if (!isCurrent()) return;
         const catchUpDocs = catchUpSnapshot.docs;
 
         if (catchUpDocs.length > 0) {
@@ -195,6 +203,7 @@ export function usePosts(options = {}) {
         // so we can detect when the first post arrives.
         const unsubscribeEmptyFeed = subscribeToEmptyFeed(
           (snapshot) => {
+            if (!isCurrent()) return;
             // If we receive a snapshot with at least one post,
             // transition to populated state (listener is only active when empty).
             if (snapshot.docs.length > 0) {
@@ -205,12 +214,14 @@ export function usePosts(options = {}) {
               }
               // Now fetch the first page (there is at least one post)
               fetchOlderPosts(POSTS_PER_PAGE, null, postOptions).then((firstPageDocs) => {
+                if (!isCurrent()) return;
                 setPostsDocs(firstPageDocs);
                 if (firstPageDocs.length > 0) {
                   const newestDoc = firstPageDocs[0];
                   // Set up newer-post listener
                   const unsubscribeNormal = subscribeToNewerPosts(
                     (newerDocsSnapshot) => {
+                      if (!isCurrent()) return;
                       setPostsDocs(prev => {
                         const snapshotMap = new Map(newerDocsSnapshot.map(doc => [doc.id, doc]));
                         let hasReplacements = false;
@@ -232,6 +243,7 @@ export function usePosts(options = {}) {
                       });
                     },
                     (err) => {
+                      if (!isCurrent()) return;
                       console.error("Error subscribing to newer posts:", err);
                       setError(() => "Failed to load new posts.");
                     },
@@ -260,6 +272,7 @@ export function usePosts(options = {}) {
                           endBefore(newestDoc)
                         );
                   getDocs(catchUpQuery).then((catchUpSnapshot) => {
+                    if (!isCurrent()) return;
                     const catchUpDocs = catchUpSnapshot.docs;
                     if (catchUpDocs.length > 0) {
                       setPostsDocs(prev => {
@@ -272,10 +285,12 @@ export function usePosts(options = {}) {
                       });
                     }
                   }).catch((err) => {
+                    if (!isCurrent()) return;
                     console.error("Catch-up query failed:", err);
                   });
                 }
               }).catch((err) => {
+                if (!isCurrent()) return;
                 console.error("Failed to load first page after empty-feed detection:", err);
                 setError(() => "Failed to load posts.");
                 setIsInitialLoading(false);
@@ -284,6 +299,7 @@ export function usePosts(options = {}) {
             }
           },
           (err) => {
+            if (!isCurrent()) return;
             console.error("Error in empty-feed listener:", err);
             setError(() => "Failed to load initial posts.");
             setIsInitialLoading(false);
@@ -294,8 +310,9 @@ export function usePosts(options = {}) {
         emptyFeedListenerUnsubscribeRef.current = unsubscribeEmptyFeed;
       }
 
-      setIsInitialLoading(false);
+      if (isCurrent()) setIsInitialLoading(false);
     } catch (err) {
+      if (!isCurrent()) return;
       console.error("Failed to initialize posts:", err);
       setError(() => "Failed to load posts.");
       setIsInitialLoading(false);
@@ -306,6 +323,8 @@ export function usePosts(options = {}) {
   // Load more older posts
   const loadMore = useCallback(async () => {
     if (!user || isFetchingOlder || !hasMorePosts) return;
+    const generation = feedGenerationRef.current;
+    const isCurrent = () => feedGenerationRef.current === generation;
 
     setIsFetchingOlder(true);
     setError(null);
@@ -313,6 +332,7 @@ export function usePosts(options = {}) {
     try {
       const oldestDoc = postsDocs.length > 0 ? postsDocs[postsDocs.length - 1] : null;
       const olderDocs = await fetchOlderPosts(POSTS_PER_PAGE, oldestDoc, postOptions);
+      if (!isCurrent()) return;
 
       if (olderDocs.length > 0) {
         // Filter out any posts we already have (by ID) to avoid duplicates
@@ -332,11 +352,12 @@ export function usePosts(options = {}) {
         setHasMorePosts(false);
       }
     } catch (err) {
+      if (!isCurrent()) return;
       console.error("Failed to load more posts:", err);
       setError(() => "Failed to load more posts.");
       // Note: We do NOT setIsInitialError(true) here because this is not an initial loading error
     } finally {
-      setIsFetchingOlder(false);
+      if (isCurrent()) setIsFetchingOlder(false);
     }
   }, [user, hasMorePosts, postsDocs, isFetchingOlder, postOptions]);
 
@@ -445,9 +466,16 @@ export function usePosts(options = {}) {
   }, [user, postsDocs, postOptions]);
 
 
-  // Clean up listeners on unmount
+  // Invalidate asynchronous fetches before tearing down all listeners.
   useEffect(() => {
     return () => {
+      // Intentionally invalidate the latest generation, not the mount's value.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      feedGenerationRef.current++;
+      if (emptyFeedListenerUnsubscribeRef.current) {
+        emptyFeedListenerUnsubscribeRef.current();
+        emptyFeedListenerUnsubscribeRef.current = null;
+      }
       if (bootstrapListenerUnsubscribeRef.current) {
         bootstrapListenerUnsubscribeRef.current();
         bootstrapListenerUnsubscribeRef.current = null;

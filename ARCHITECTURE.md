@@ -210,7 +210,7 @@ The application selectively uses Firestore `onSnapshot` for:
 - the current user's waitlist member document (`eventWaitlistMembers/{eventId}_{userId}`);
 - the current user's assigned waitlist slot (`eventWaitlistSlots/{eventId}_{seq}`).
 
-Each subscription is owned by a hook or service caller and is cleaned up on unmount.
+Each subscription is owned by a hook or service caller and is cleaned up on unmount. Auth startup gates route rendering until the session is resolved and offers an explicit retry on initialization failure; late persistence completions cannot attach a listener after cleanup. A root error boundary includes the context providers.
 
 ### Bounded reads and caching
 

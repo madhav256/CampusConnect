@@ -16,19 +16,39 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState("");
+  const [initializationError, setInitializationError] = useState(null);
+  const [initializationAttempt, setInitializationAttempt] = useState(0);
   const isSigningUpRef = useRef(false);
 
   useEffect(() => {
     let unsubscribe = () => {};
     let isMounted = true;
+    const reportInitializationFailure = (error) => {
+      if (!isMounted) return;
+      isMounted = false;
+      clearTimeout(startupTimer);
+      unsubscribe();
+      unsubscribe = () => {};
+      if (import.meta.env.DEV) console.error("Authentication initialization failed:", error);
+      setUser(null);
+      setInitializationError("We couldn't start sign-in. Check your connection and try again.");
+      setLoading(false);
+    };
+    const startupTimer = setTimeout(() => {
+      reportInitializationFailure(new Error("Authentication startup timed out"));
+    }, 15000);
 
     async function initializeAuth() {
       try {
         await configureAuthPersistence();
+        // StrictMode and retries can clean up while persistence is pending.
+        if (!isMounted) return;
         unsubscribe = subscribeToAuthChanges((firebaseUser) => {
           if (isMounted) {
+            clearTimeout(startupTimer);
             const authUser = toAuthUser(firebaseUser);
             setUser(authUser);
+            setInitializationError(null);
             setLoading(false);
             if (authUser && !isSigningUpRef.current) {
               createUserProfile({
@@ -41,10 +61,7 @@ export function AuthProvider({ children }) {
           }
         });
       } catch (error) {
-        if (isMounted) {
-          setAuthError(getAuthErrorMessage(error));
-          setLoading(false);
-        }
+        reportInitializationFailure(error);
       }
     }
 
@@ -52,8 +69,16 @@ export function AuthProvider({ children }) {
 
     return () => {
       isMounted = false;
+      clearTimeout(startupTimer);
       unsubscribe();
     };
+  }, [initializationAttempt]);
+
+  const retryInitialization = useCallback(() => {
+    setUser(null);
+    setInitializationError(null);
+    setLoading(true);
+    setInitializationAttempt((attempt) => attempt + 1);
   }, []);
 
   const login = useCallback(async (credentials) => {
@@ -124,12 +149,14 @@ export function AuthProvider({ children }) {
       user,
       loading,
       authError,
+      initializationError,
+      retryInitialization,
       login,
       signup,
       logout,
       resetPassword,
     }),
-    [authError, loading, login, logout, resetPassword, signup, user],
+    [authError, initializationError, retryInitialization, loading, login, logout, resetPassword, signup, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

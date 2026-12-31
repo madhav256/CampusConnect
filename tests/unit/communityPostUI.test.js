@@ -114,10 +114,12 @@ describe("Milestone 19 — Unit 19.7: Community Feed & Content UI", () => {
 
     it("calls onPost prop with content when submitted", async () => {
       const onPostMock = vi.fn().mockResolvedValue("post-123");
+      const onPosted = vi.fn();
       const { result } = renderComponent(CommunityPostComposer, {
         community: COMMUNITY_APEX_AI,
         isMember: true,
         onPost: onPostMock,
+        onPosted,
       });
 
       const textarea = findByTestId(result.current, "community-post-content");
@@ -134,6 +136,7 @@ describe("Milestone 19 — Unit 19.7: Community Feed & Content UI", () => {
       });
 
       expect(onPostMock).toHaveBeenCalledWith("Hello Robotics Team!");
+      expect(onPosted).toHaveBeenCalledOnce();
 
       // Verify content reset after submit
       const resetTextarea = findByTestId(result.current, "community-post-content");
@@ -170,10 +173,12 @@ describe("Milestone 19 — Unit 19.7: Community Feed & Content UI", () => {
 
     it("displays error message if post submission fails", async () => {
       const onPostMock = vi.fn().mockRejectedValue(new Error("Permission denied: not a member"));
+      const onPosted = vi.fn();
       const { result } = renderComponent(CommunityPostComposer, {
         community: COMMUNITY_APEX_AI,
         isMember: true,
         onPost: onPostMock,
+        onPosted,
       });
 
       const textarea = findByTestId(result.current, "community-post-content");
@@ -189,6 +194,7 @@ describe("Milestone 19 — Unit 19.7: Community Feed & Content UI", () => {
       const errorMsg = findByTestId(result.current, "community-post-error");
       expect(errorMsg).not.toBeNull();
       expect(errorMsg.props.children).toBe("Permission denied: not a member");
+      expect(onPosted).not.toHaveBeenCalled();
     });
   });
 

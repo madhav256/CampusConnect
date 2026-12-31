@@ -73,6 +73,10 @@ vi.mock("../../src/hooks/useCommunityMembers", () => ({
   useCommunityMembers: (id) => mocks.useCommunityMembers(id),
 }));
 
+vi.mock("../../src/hooks/useCommunityCounts", () => ({
+  useCommunityCounts: () => ({ statsFor: () => ({ memberCount: 2, postCount: 1 }), refresh: vi.fn(), isLoading: false }),
+}));
+
 vi.mock("../../src/hooks/usePosts", () => ({
   usePosts: (opts) => mocks.usePosts(opts),
 }));
@@ -371,10 +375,10 @@ describe("Milestone 19 — Unit 19.6: Community Detail UI", () => {
       expect(campusEl.props.children).toBe(CAMPUS_A.name);
 
       const memberStat = findByTestId(result.current, "community-stat-members");
-      expect(memberStat.props.children).toBe(COMMUNITY_APEX_AI.stats.memberCount);
+      expect(memberStat.props.children).toBe(2);
 
       const postStat = findByTestId(result.current, "community-stat-posts");
-      expect(postStat.props.children).toBe(COMMUNITY_APEX_AI.stats.postCount);
+      expect(postStat.props.children).toBe(1);
     });
 
     it("handles join action invocation", async () => {

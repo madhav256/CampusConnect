@@ -16,6 +16,7 @@ import { createPost } from "../../services/postService";
 export default function CommunityPostComposer({
   community,
   onPost,
+  onPosted,
   isMember = false,
 }) {
   const { user } = useAuth();
@@ -51,6 +52,7 @@ export default function CommunityPostComposer({
         );
       }
       setContent("");
+      onPosted?.();
     } catch (err) {
       console.error("Failed to create community post:", err);
       setError(err?.message || "Failed to create post. Please try again.");

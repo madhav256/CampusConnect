@@ -19,6 +19,7 @@ export default function CommunityPostFeed({
   community,
   isMember = false,
   canModerate = false,
+  onDeleted,
   // Optional controlled props for direct injection / testability
   posts: controlledPosts,
   isLoading: controlledIsLoading,
@@ -140,7 +141,7 @@ export default function CommunityPostFeed({
             key={post.id}
             post={post}
             currentUserId={user?.uid}
-            onDelete={onDelete}
+            onDelete={async (postId) => { await onDelete(postId); onDeleted?.(); }}
             updatePost={updatePost}
             canModerate={canModerate}
           />

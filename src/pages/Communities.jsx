@@ -10,6 +10,8 @@ import { useState, useMemo } from "react";
 import { Search, X } from "lucide-react";
 import { useCommunities } from "../hooks/useCommunities";
 import { useOptionalCampus } from "../hooks/useCampus";
+import { useAuth } from "../hooks/useAuth";
+import { useCommunityCounts } from "../hooks/useCommunityCounts";
 import Navbar from "../components/layout/Navbar";
 import PageContainer from "../components/layout/PageContainer";
 import CommunityGrid from "../components/community/CommunityGrid";
@@ -32,6 +34,8 @@ export default function Communities() {
   const campusId = campusContext?.campusId || null;
 
   const { communities, isLoading, error, refetch } = useCommunities(campusId);
+  const { user } = useAuth();
+  const counts = useCommunityCounts(communities.filter((community) => community.campusId === campusId), user?.uid);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
 
@@ -151,7 +155,10 @@ export default function Communities() {
             <span data-testid="communities-count-label">
               Showing {filteredCommunities.length}{" "}
               {filteredCommunities.length === 1 ? "community" : "communities"}
+              <span className="block text-[11px]">Counts reflect the last refresh; — means unavailable.</span>
             </span>
+
+            <button type="button" onClick={counts.refresh} disabled={counts.isLoading} className="text-terracotta-600 hover:underline disabled:opacity-50" data-testid="refresh-community-counts">{counts.isLoading ? "Loading counts…" : "Refresh counts"}</button>
 
             {hasActiveFilters && (
               <button
@@ -170,7 +177,7 @@ export default function Communities() {
 
         {/* Community Grid / States */}
         <CommunityGrid
-          communities={filteredCommunities}
+          communities={filteredCommunities.map((community) => ({ ...community, stats: counts.statsFor(community) }))}
           isLoading={isLoading}
           error={error}
           onRetry={refetch}

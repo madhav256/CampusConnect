@@ -14,8 +14,8 @@ import { CAMPUSES } from "../../data/campuses";
 export default function CommunityCard({ community }) {
   if (!community) return null;
 
-  const memberCount = Number(community?.stats?.memberCount) || 0;
-  const postCount = Number(community?.stats?.postCount) || 0;
+  const memberCount = community?.stats?.memberCount ?? null;
+  const postCount = community?.stats?.postCount ?? null;
   const campusName =
     (community?.campusId && CAMPUSES[community.campusId]?.shortName) ||
     community?.campusId ||
@@ -92,12 +92,12 @@ export default function CommunityCard({ community }) {
       <div className="mt-6 flex items-center justify-between border-t border-border-warm/60 pt-4 text-xs font-medium text-ink-muted">
         <div className="flex items-center gap-1.5" data-testid="community-card-members">
           <Users className="h-4 w-4 text-stone-400" aria-hidden="true" />
-          <span>{`${memberCount} ${memberCount === 1 ? "member" : "members"}`}</span>
+          <span>{`${memberCount ?? "—"} ${memberCount === 1 ? "member" : "members"}`}</span>
         </div>
 
         <div className="flex items-center gap-1.5" data-testid="community-card-posts">
           <MessageSquare className="h-4 w-4 text-stone-400" aria-hidden="true" />
-          <span>{`${postCount} ${postCount === 1 ? "post" : "posts"}`}</span>
+          <span>{`${postCount ?? "—"} ${postCount === 1 ? "post" : "posts"}`}</span>
         </div>
       </div>
     </Card>

@@ -278,7 +278,8 @@ describe("Milestone 20 — Unit 20.5: Event Detail Experience & Community Integr
       // Date and Time
       const dateEl = findByTestId(result.current, "event-detail-date");
       expect(dateEl).not.toBeNull();
-      expect(dateEl.props.children).toContain("2026");
+      // Event fixtures are relative to the seed/reference clock, including year rollover.
+      expect(dateEl.props.children).toContain(String(new Date(EVENT_AI_HACKATHON.startAt).getFullYear()));
 
       const timeEl = findByTestId(result.current, "event-detail-time");
       expect(timeEl).not.toBeNull();

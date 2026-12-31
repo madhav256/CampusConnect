@@ -33,6 +33,8 @@ export default function PublicProfile() {
     isConnLoading,
     isPending,
     connError,
+    loadError,
+    retryConnection,
     handleConnect,
     handleCancel,
     handleAccept,
@@ -41,6 +43,11 @@ export default function PublicProfile() {
   } = useConnectionState(isOwnProfile ? null : uid);
 
   const [confirmingAction, setConfirmingAction] = useState(null);
+  const [confirmationUid, setConfirmationUid] = useState(uid);
+  if (confirmationUid !== uid) {
+    setConfirmationUid(uid);
+    setConfirmingAction(null);
+  }
   const isConfirmingRemove = connectionState === "connected" && confirmingAction === "remove";
   const isConfirmingCancel = connectionState === "outgoing_pending" && confirmingAction === "cancel";
 
@@ -222,8 +229,14 @@ export default function PublicProfile() {
                 {/* Connection Actions — hidden on own profile and while loading */}
                 {!isOwnProfile && !isConnLoading && (
                   <div className="flex flex-col items-end gap-1">
-                    <div className="flex items-center gap-2">
-                      {connectionState === "none" && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {loadError && (
+                        <button type="button" onClick={retryConnection}
+                          className="rounded-xl border border-border-warm bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-stone-50">
+                          Retry connection status
+                        </button>
+                      )}
+                      {!loadError && connectionState === "none" && (
                         <button
                           id="btn-connect"
                           onClick={handleConnect}

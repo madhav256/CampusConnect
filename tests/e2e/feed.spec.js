@@ -30,6 +30,31 @@ test.describe("Milestone 17 — Unit 17.2: Feed Interactions", () => {
     await expect(commentToggle).toBeVisible();
   });
 
+  test("campus dashboard shortcuts fit narrow screens and preserve feed navigation", async ({ page }) => {
+    await page.goto("/dashboard");
+    const shortcuts = page.getByRole("navigation", { name: "Campus shortcuts" });
+    const composer = page.locator("#post-content");
+    await expect(shortcuts.getByRole("link")).toHaveCount(4);
+    await expect(composer).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welcome back, Alex!" })).toBeVisible();
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const nav = await shortcuts.boundingBox();
+      const feed = await composer.boundingBox();
+      expect(nav).not.toBeNull();
+      expect(feed).not.toBeNull();
+      if (width >= 1024) expect(nav.x + nav.width).toBeLessThan(feed.x);
+      else expect(nav.y + nav.height).toBeLessThan(feed.y);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shortcuts.getByRole("link", { name: /campus events/i }).click();
+    await expect(page.getByRole("heading", { name: "Discover Campus Events" })).toBeVisible();
+    await page.goto("/dashboard");
+    await page.getByRole("navigation", { name: "Campus shortcuts" }).getByRole("link", { name: /find classmates/i }).click();
+    await expect(page.getByRole("heading", { name: "Discover Students" })).toBeVisible();
+  });
+
   test("Test B: creates a new post and renders it via real-time listener", async ({ page }) => {
     await page.goto("/dashboard");
 

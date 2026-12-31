@@ -469,6 +469,40 @@ describe("Milestone 18 — Unit 18.4: UI, Registration & Campus Experience", () 
       expect(p.props.children).toContain("Here's what's happening at Apex Institute of Technology today.");
     });
 
+    it("uses the mapped display name and avoids showing an email in the greeting", () => {
+      mocks.useAuth.mockReturnValue({ user: { uid: "user-1", name: "  Madhav Aratikatla  " } });
+      let tree = renderComponent(Dashboard);
+      expect(findInReactTree(tree, (el) => el.type === "h1").props.children.join("")).toBe("Welcome back, Madhav!");
+      mocks.useAuth.mockReturnValue({ user: { uid: "user-1", name: "student@apex.edu" } });
+      tree = renderComponent(Dashboard);
+      expect(findInReactTree(tree, (el) => el.type === "h1").props.children.join("")).toBe("Welcome back, Student!");
+    });
+
+    it("provides an explicit retry when feed initialization fails", () => {
+      const initialize = vi.fn();
+      mocks.usePosts.mockReturnValue({
+        ...mocks.usePosts(), error: "Failed to load posts.", isInitialError: true, initialize,
+      });
+      const tree = renderComponent(Feed);
+      const retry = findInReactTree(tree, (el) => el.props?.children === "Try again");
+      expect(retry).not.toBeNull();
+      expect(initialize).toHaveBeenCalledTimes(1);
+      retry.props.onClick();
+      expect(initialize).toHaveBeenCalledTimes(2);
+    });
+
+    it("exposes a refresh action for errors while preserving the feed", () => {
+      const initialize = vi.fn();
+      mocks.usePosts.mockReturnValue({
+        ...mocks.usePosts(), error: "Failed to load new posts.", isInitialError: false, initialize,
+      });
+      const tree = renderComponent(Feed);
+      const refresh = findInReactTree(tree, (el) => el.props?.children === "Refresh feed");
+      expect(refresh).not.toBeNull();
+      refresh.props.onClick();
+      expect(initialize).toHaveBeenCalledTimes(2);
+    });
+
     it("passes active campusId to usePosts hook in Feed", () => {
       mocks.useOptionalCampus.mockReturnValue({
         campus: CAMPUS_A,

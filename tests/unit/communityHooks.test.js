@@ -279,6 +279,44 @@ describe("Milestone 19 — Unit 19.4: Community Hooks", () => {
       expect(result.current.isMember).toBe(false);
     });
 
+    it("clears stale roster on subscription failure and retries only the roster", () => {
+      const h = renderHook(() => useCommunityMembers("apex-ai-club", "test-user-1"));
+      const [, emit, fail] = mocks.subscribeToCommunityMembers.mock.calls[0];
+      emit([{ id: "first" }]);
+      fail(new Error("offline"));
+      expect(h.result.current.members).toEqual([]);
+      expect(h.result.current.rosterError).toMatch(/failed/i);
+      h.result.current.retryRoster();
+      expect(h.result.current.isLoading).toBe(true);
+      expect(mocks.subscribeToCommunityMembership).toHaveBeenCalledTimes(1);
+      emit([{ id: "stale" }]);
+      expect(h.result.current.members).toEqual([]);
+      mocks.subscribeToCommunityMembers.mock.calls.at(-1)[1]([{ id: "fresh" }]);
+      expect(h.result.current.rosterError).toBeNull();
+      expect(h.result.current.members).toEqual([{ id: "fresh" }]);
+      h.unmount();
+    });
+
+    it("ignores callbacks from a previous campus and clears authority on listener error", () => {
+      const h = renderHook(() => useCommunityMembers("apex-ai-club", "test-user-1"));
+      const oldRoster = mocks.subscribeToCommunityMembers.mock.calls[0][1];
+      const oldMembership = mocks.subscribeToCommunityMembership.mock.calls[0][2];
+      oldMembership({ role: "admin", status: "active" });
+      expect(h.result.current.isAdmin).toBe(true);
+      mocks.useAuth.mockReturnValue({ user: { uid: "test-user-1", campusId: "new-campus" } });
+      h.rerender();
+      oldRoster([{ id: "stale" }]);
+      oldMembership({ role: "admin", status: "active" });
+      expect(h.result.current.members).toEqual([]);
+      expect(h.result.current.isAdmin).toBe(false);
+      const [, , emit, fail] = mocks.subscribeToCommunityMembership.mock.calls.at(-1);
+      emit({ role: "admin", status: "active" });
+      expect(h.result.current.isAdmin).toBe(true);
+      fail(new Error("denied"));
+      expect(h.result.current.isAdmin).toBe(false);
+      h.unmount();
+    });
+
     it("unsubscribes both members and membership on unmount", () => {
       const unsubMembers = vi.fn();
       const unsubMembership = vi.fn();

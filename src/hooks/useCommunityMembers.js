@@ -35,6 +35,8 @@ import {
  *   isAdmin: boolean,
  *   isLoading: boolean,
  *   error: string|null,
+ *   rosterError: string|null,
+ *   retryRoster: () => void,
  *   join: (campusId: string) => Promise<object>,
  *   leave: () => Promise<void>,
  *   updateRole: (targetUserId: string, newRole: string) => Promise<void>,
@@ -50,12 +52,18 @@ export function useCommunityMembers(communityId, explicitUserId, { hydrateProfil
   const [membership, setMembership] = useState(null);
   const [isLoading, setIsLoading] = useState(Boolean(communityId));
   const [error, setError] = useState(null);
+  const [rosterError, setRosterError] = useState(null);
+  const [rosterGeneration, setRosterGeneration] = useState(0);
+  const campusId = authUser?.campusId || null;
 
   const [prevCommunityId, setPrevCommunityId] = useState(communityId);
   const [prevUserId, setPrevUserId] = useState(currentUid);
-  if (communityId !== prevCommunityId || currentUid !== prevUserId) {
+  const [prevCampusId, setPrevCampusId] = useState(campusId);
+  if (communityId !== prevCommunityId || currentUid !== prevUserId || campusId !== prevCampusId) {
     setPrevCommunityId(communityId);
     setPrevUserId(currentUid);
+    setPrevCampusId(campusId);
+    setRosterError(null);
     setMembers([]);
     setMembership(null);
     setIsLoading(Boolean(communityId));
@@ -155,42 +163,63 @@ export function useCommunityMembers(communityId, explicitUserId, { hydrateProfil
     [communityId]
   );
 
+  const retryRoster = useCallback(() => {
+    setIsLoading(Boolean(communityId));
+    setRosterError(null);
+    setError(null);
+    setRosterGeneration((previous) => previous + 1);
+  }, [communityId]);
+
   useEffect(() => {
     if (!communityId) {
       return;
     }
 
+    let active = true;
     const unsubMembers = subscribeToCommunityMembers(
       communityId,
       (items) => {
+        if (!active) return;
         setMembers(items || []);
+        setRosterError(null);
         setIsLoading(false);
       },
       (err) => {
+        if (!active) return;
+        setMembers([]);
+        setRosterError("Failed to load community members.");
         setError(err?.message || "Failed to subscribe to members.");
         setIsLoading(false);
       }
     );
 
-    let unsubMembership = () => {};
-    if (currentUid) {
-      unsubMembership = subscribeToCommunityMembership(
-        communityId,
-        currentUid,
-        (mem) => {
-          setMembership(mem);
-        },
-        (err) => {
-          setError(err?.message || "Failed to subscribe to membership.");
-        }
-      );
-    }
+    return () => {
+      active = false;
+      if (typeof unsubMembers === "function") unsubMembers();
+    };
+  }, [communityId, currentUid, campusId, rosterGeneration]);
+
+  useEffect(() => {
+    if (!communityId || !currentUid) return;
+    let active = true;
+    const unsubMembership = subscribeToCommunityMembership(
+      communityId,
+      currentUid,
+      (mem) => {
+        if (active) setMembership(mem);
+      },
+      (err) => {
+        if (!active) return;
+        setMembership(null);
+        setError(err?.message || "Failed to subscribe to membership.");
+      }
+    );
 
     return () => {
-      if (typeof unsubMembers === "function") unsubMembers();
+      active = false;
       if (typeof unsubMembership === "function") unsubMembership();
     };
-  }, [communityId, currentUid]);
+  }, [communityId, currentUid, campusId]);
 
   const profileScope = hydrateProfiles && communityId && currentUid
     ? JSON.stringify([authUser?.uid, authUser?.campusId, currentUid, communityId])
@@ -204,6 +233,8 @@ export function useCommunityMembers(communityId, explicitUserId, { hydrateProfil
     isModerator,
     isAdmin,
     isLoading,
+    rosterError,
+    retryRoster,
     error,
     join: handleJoin,
     leave: handleLeave,

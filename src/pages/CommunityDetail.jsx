@@ -40,6 +40,9 @@ export default function CommunityDetail() {
 
   const {
     members,
+    isLoading: isRosterLoading,
+    rosterError,
+    retryRoster,
     isMember,
     isModerator,
     isAdmin,
@@ -287,7 +290,11 @@ export default function CommunityDetail() {
           {/* Community Moderation Panel (Moderators & Admins Only) */}
           {isModerator && (
             <CommunityModerationPanel
+              key={JSON.stringify([user?.uid, user?.campusId, communityId])}
               community={community}
+              isLoading={isRosterLoading}
+              rosterError={rosterError}
+              onRetry={retryRoster}
               members={members}
               isModerator={isModerator}
               isAdmin={isAdmin}

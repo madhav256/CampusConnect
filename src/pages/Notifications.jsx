@@ -71,7 +71,7 @@ export default function Notifications() {
 
 
         {/* Development-only Security Audit Test Panel */}
-        {import.meta.env.DEV && (
+        {import.meta.env.DEV && import.meta.env.MODE !== "portfolio" && (
           <SecurityTestPanel
             currentUid={currentUid}
             notifications={notifications}

@@ -23,6 +23,7 @@ function readValue(value) {
  * variables. In cloud mode, never silently substitute emulator credentials.
  */
 export function resolveFirebaseClientConfig(env = {}) {
+  if (env.MODE === "portfolio") return { isEmulator: false, config: {}, missing: [], isConfigured: true };
   const isEmulator = env.MODE === "e2e" || env.VITE_USE_FIREBASE_EMULATOR === "true";
   if (isEmulator) {
     return { isEmulator, config: { ...EMULATOR_CONFIG }, missing: [], isConfigured: true };

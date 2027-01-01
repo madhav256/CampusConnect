@@ -53,7 +53,7 @@ export default function Settings() {
         </div>
 
         {/* Development-only Security Audit Test Panel */}
-        {import.meta.env.DEV && (
+        {import.meta.env.DEV && import.meta.env.MODE !== "portfolio" && (
           <SecurityTestPanel
             currentUid={currentUid}
             initialSuite="milestone9"
@@ -407,17 +407,17 @@ export default function Settings() {
                     Signed in as <span className="font-semibold">{settings.email}</span>
                   </p>
                   <p className="text-xs text-ink-muted">
-                    Signing out will return you to the login screen.
+                    {import.meta.env.MODE === "portfolio" ? "This session uses fictional data; reset to start over." : "Signing out will return you to the login screen."}
                   </p>
                 </div>
                 <button
                   id="btn-settings-signout"
                   type="button"
-                  onClick={handleLogout}
+                  onClick={import.meta.env.MODE === "portfolio" ? () => window.location.reload() : handleLogout}
                   disabled={isLoggingOut}
                   className="inline-flex items-center justify-center rounded-xl border border-border-warm bg-surface px-4 py-2 text-xs font-semibold text-ink-muted shadow-sm transition hover:border-rose-300 hover:text-rose-600 disabled:opacity-50"
                 >
-                  {isLoggingOut ? "Signing out…" : "Sign Out"}
+                  {import.meta.env.MODE === "portfolio" ? "Reset demo" : isLoggingOut ? "Signing out…" : "Sign Out"}
                 </button>
               </div>
             </Card>

@@ -26,7 +26,8 @@ export default class ErrorBoundary extends Component {
 
   handleGoDashboard = () => {
     this.setState({ hasError: false, error: null });
-    window.location.href = "/dashboard";
+    if (import.meta.env.MODE === "portfolio") window.location.hash = "/dashboard";
+    else window.location.href = "/dashboard";
   };
 
   render() {

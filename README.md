@@ -254,3 +254,8 @@ Automated verification is also continuously validated via GitHub Actions CI acro
 - [RECRUITER_DEMO_GUIDE.md](RECRUITER_DEMO_GUIDE.md) — technical walkthrough and demo precautions.
 - [TASKS.md](TASKS.md) — status-aware roadmap.
 - [LOCAL_DEV_GUIDE.md](LOCAL_DEV_GUIDE.md) — local-first Option A development guide.
+
+
+### Portfolio-only demo (no Firebase access)
+
+Run `npm ci`, then `npm run dev:portfolio`. For a static preview, run `npm run build:portfolio` and `npm run preview:portfolio`. Output is isolated in `dist-portfolio/`. Fictional campus data and interactions live in browser memory, reset on reload, and require no real account or Firebase credentials. This mode reuses the app UI; its local adapter is not a replacement for Firestore Rules or Cloud Functions. The emulator workflow remains the authoritative full-stack engineering demonstration. See [Recruiter Demo Guide](RECRUITER_DEMO_GUIDE.md) for precise scope.

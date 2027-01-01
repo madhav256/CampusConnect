@@ -1,0 +1,63 @@
+import { describe, it, expect } from "vitest";
+import * as sdk from "../../src/portfolio/localSdk.js";
+import { buildPortfolioFixtures } from "../../src/portfolio/fixtures.js";
+import { resolveFirebaseClientConfig } from "../../src/firebase/clientConfig.js";
+
+const db = sdk.getFirestore();
+describe("isolated portfolio adapter", () => {
+  it("ignores all cloud values, only exposes fictional identities", () => {
+    expect(resolveFirebaseClientConfig({ MODE: "portfolio", VITE_FIREBASE_PROJECT_ID: "real" })).toEqual({
+      isEmulator: false, config: {}, missing: [], isConfigured: true,
+    });
+    const fixtures = buildPortfolioFixtures(1000000000000);
+    expect([...fixtures].filter(([key]) => key.startsWith("users/") && key.split("/").length === 2).every(([, value]) => value.email.endsWith(".example"))).toBe(true);
+    expect(fixtures.get("posts/demo-post-1").createdAt).toEqual(new Date(1000000000000 - 24 * 60000));
+    expect(sdk.getAuth().currentUser.email).toBe("alex@demo.example");
+  });
+
+  it("rejects real account and callable operations", async () => {
+    await expect(sdk.createUserWithEmailAndPassword()).rejects.toThrow("Portfolio demo");
+    await expect(sdk.signInWithEmailAndPassword()).rejects.toThrow("Portfolio demo");
+    await expect(sdk.sendPasswordResetEmail()).rejects.toThrow("Portfolio demo");
+    await expect(sdk.httpsCallable()()).rejects.toThrow("Portfolio demo");
+  });
+
+  it("filters direct children, sorts equal timestamps and preserves cursor boundaries", async () => {
+    const col = sdk.collection(db, "testPagination");
+    for (const id of ["a", "b", "c"]) await sdk.setDoc(sdk.doc(col, id), { campusId: "a", createdAt: new Date(1234) });
+    await sdk.setDoc(sdk.doc(col, "other"), { campusId: "b", createdAt: new Date(1234) });
+    await sdk.setDoc(sdk.doc(db, "testPagination", "a", "children", "sub"), { campusId: "a", createdAt: new Date(1234) });
+    const base = sdk.query(col, sdk.where("campusId", "==", "a"), sdk.orderBy("createdAt", "desc"));
+    const first = await sdk.getDocs(sdk.query(base, sdk.limit(2)));
+    expect(first.docs.map(d => d.id)).toEqual(["c", "b"]);
+    expect((await sdk.getDocs(sdk.query(base, sdk.startAfter(first.docs[1])))).docs.map(d => d.id)).toEqual(["a"]);
+    expect((await sdk.getDocs(sdk.query(base, sdk.endBefore(first.docs[1])))).docs.map(d => d.id)).toEqual(["c"]);
+    expect((await sdk.getCountFromServer(base)).data()).toEqual({ count: 3 });
+  });
+
+  it("commits atomically, serializes transactions and notifies only changed snapshots", async () => {
+    const col = sdk.collection(db, "testTx");
+    const a = sdk.doc(col, "a"), b = sdk.doc(col, "b");
+    await sdk.setDoc(a, { count: 0, nested: { a: 0, b: 3 } });
+    const changes = [];
+    const stop = sdk.onSnapshot(a, (snapshot) => changes.push(snapshot.data().count));
+    await Promise.resolve();
+    const batch = sdk.writeBatch();
+    batch.update(a, { count: sdk.increment(1) });
+    batch.update(b, { count: 1 });
+    await expect(batch.commit()).rejects.toThrow("not found");
+    expect((await sdk.getDoc(a)).data().count).toBe(0);
+    await Promise.all([1, 2].map(() => sdk.runTransaction(db, async tx => {
+      const snapshot = await tx.get(a);
+      tx.update(a, { count: snapshot.data().count + 1, "nested.a": sdk.increment(1), updatedAt: sdk.serverTimestamp() });
+    })));
+    await sdk.setDoc(b, { count: 4 });
+    expect(changes).toEqual([0, 1, 2]);
+    const result = (await sdk.getDoc(a)).data();
+    expect(result.nested).toEqual({ a: 2, b: 3 });
+    expect(result.updatedAt).toBeInstanceOf(Date);
+    stop();
+    await sdk.updateDoc(a, { count: 3 });
+    expect(changes).toEqual([0, 1, 2]);
+  });
+});

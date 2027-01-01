@@ -104,6 +104,7 @@ export async function createUserProfile({
       uid,
       ...privateSettings,
       ...publicProfile,
+      campusId: privateSettings.campusId || null,
     };
   }
 
@@ -197,7 +198,7 @@ export function subscribeToUserProfile(uid, callback, onError) {
       skills: publicProfile.skills,
       socialLinks: publicProfile.socialLinks,
       // Campus context
-      campusId: privateSettings.campusId || publicProfile.campusId || null,
+      campusId: privateSettings.campusId || null,
       // Private fields strictly from users/{uid}
       email: privateSettings.email,
       isDiscoverable: privateSettings.isDiscoverable,
@@ -253,7 +254,18 @@ export async function updateUserProfile(uid, updates) {
   ]);
 
   const currentPub = pubSnap.exists() ? pubSnap.data() : {};
-  const isDiscoverable = userSnap.exists() ? userSnap.data()?.isDiscoverable !== false : true;
+  if (!userSnap.exists()) throw new Error("Your account profile is not ready. Try again.");
+  const privateData = userSnap.data() || {};
+  const isDiscoverable = privateData.isDiscoverable !== false;
+  const campusId = privateData.campusId || null;
+  if (updates.campusId !== undefined && (updates.campusId || null) !== campusId) {
+    throw new Error("Campus membership cannot be changed from your profile.");
+  }
+  // A legacy invalid projection must not be silently promoted to authority.
+  // A scoped account can repair a missing public scope when saving its profile.
+  if (!campusId && currentPub.campusId) {
+    throw new Error("Your campus profile needs administrator review.");
+  }
 
   const newDisplayName = updates.displayName !== undefined ? updates.displayName : (currentPub.displayName || "CampusConnect Student");
   const newPhotoURL = updates.photoURL !== undefined ? updates.photoURL : (currentPub.photoURL || null);
@@ -269,7 +281,6 @@ export async function updateUserProfile(uid, updates) {
     ...(updates.socialLinks || {}),
   };
   const newBio = updates.bio !== undefined ? updates.bio : (currentPub.bio || "");
-  const campusId = updates.campusId !== undefined ? updates.campusId : (currentPub.campusId || null);
 
   const publicProfileData = {
     uid,

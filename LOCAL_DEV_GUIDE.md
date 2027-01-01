@@ -2,7 +2,7 @@
 
 **Document Status:** Active Operating Guide
 **Architecture Contract:** Preserves [ADR-024 Revision 33](file:///c:/Users/MADHAV/campus-connect/docs/architecture/decisions/ADR-024.md)
-**Cloud Architecture Relationship:** Complements [ADR-025.md](file:///c:/Users/MADHAV/campus-connect/ADR-025.md) (Status: `PROPOSED — PENDING EXPLICIT APPROVAL`). Under Option A, the production Firebase project exists, but the Milestone 24.3 backend (Cloud Functions v2, Cloud Tasks, Cloud Scheduler) remains intentionally undeployed to Google Cloud, preserving the Firebase Spark plan at strict ₹0 operating cost. All Milestone 24.3 domain features are developed, tested, and demonstrated locally using the Firebase Emulator Suite and Vite.
+**Cloud Architecture Relationship:** Complements [ADR-025.md](ADR-025.md) (Status: `PROPOSED — PENDING EXPLICIT APPROVAL`). Under Option A, the production Firebase project exists, but the Milestone 24.3 backend (Cloud Functions v2, Cloud Tasks, Cloud Scheduler) remains intentionally undeployed to Google Cloud, preserving the Firebase Spark plan at strict ₹0 operating cost. All Milestone 24.3 domain features are developed, tested, and demonstrated locally using the Firebase Emulator Suite and Vite.
 
 ---
 
@@ -55,7 +55,7 @@ To run the complete interactive local application, open three terminal windows i
 ### Terminal 1: Start the Required Firebase Emulators
 Run all three required emulators (`firestore`, `auth`, `functions`):
 ```bash
-npx firebase emulators:start --project demo-campusconnect-rules-test --only firestore,auth,functions
+npm run emulators:full
 ```
 *Note:* Do not use `npm run emulators` for full M24.3 development because that legacy script only launches `firestore,auth`. The Functions emulator on port `5001` is strictly required to execute M24.3 HTTPS callable handlers (`cancelRsvpWithPromotion`, `claimWaitlistOffer`, `declineWaitlistOffer`, etc.).
 
@@ -74,9 +74,9 @@ This populates deterministic test fixtures into the local emulators:
 ### Terminal 3: Start the Vite Frontend in Emulator Mode
 Launch the Vite development server using the dedicated E2E emulator configuration:
 ```bash
-npm run dev -- --mode e2e --port 5173
+npm run dev:local -- --port 5173
 ```
-*Why `--mode e2e` is essential:* Default `npm run dev` loads `.env.local` where `VITE_USE_FIREBASE_EMULATOR=false`. Passing `--mode e2e` instructs Vite to load `.env.e2e`, setting `VITE_USE_FIREBASE_EMULATOR=true`, which configures `src/firebase/config.js` to connect to `localhost:8080`, `localhost:9099`, and `localhost:5001`.
+*Why local mode is essential:* Use `npm run dev:local`, which loads `.env.e2e` and connects to `localhost:8080`, `localhost:9099`, and `localhost:5001`. The ordinary `npm run dev` may use cloud configuration from `.env.local`; avoid it for routine emulator development. Local mode uses only synthetic project identifiers and dummy web configuration even if cloud values are inherited. If intentionally preparing a release, use `npm run check:release-config` and `npm run build:release`; these commands do not deploy.
 
 Open `http://localhost:5173` in your browser.
 

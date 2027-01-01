@@ -364,6 +364,7 @@ The browser is treated as untrusted. Firestore Rules enforce the active authoriz
 - authenticated access to application data where permitted;
 - strict private user document schema (6 base fields plus optional `campusId`), owner-only access, immutable identity fields (`uid`, `email`, `createdAt`), and strict update constraints;
 - strict public profile schema (8 base fields plus optional `campusId`), authenticated reads, and owner-only updates;
+- campus identity on public-profile and directory-projection writes must match the private account campus, including consistently unscoped legacy accounts; client profile edits cannot change membership;
 - directory index projection synced atomically to `isDiscoverable`;
 - author-restricted post deletion and no generic post editing;
 - exact like document schemas and transaction-coupled like counters;

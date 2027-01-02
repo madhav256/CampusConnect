@@ -117,7 +117,7 @@ function PersonCardInner({ doc, currentUid, otherUid, isBusy, err, act, profileC
   };
 
   return (
-    <div data-testid="relationship-card" className="rounded-2xl border border-border-warm bg-surface p-4 shadow-xs transition hover:border-stone-300">
+    <div data-testid="relationship-card" className="min-w-0 rounded-2xl border border-border-warm bg-surface p-4 shadow-xs transition hover:border-stone-300">
       <div className="flex items-start gap-3">
         <Avatar name={displayProfile.displayName} photoURL={displayProfile.photoURL} size="md" />
         <div className="min-w-0 flex-1">
@@ -305,7 +305,7 @@ function RelationshipList({ docs, currentUid, profileCache }) {
 
   return (
     <div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {visibleDocs.map((doc) => (
           <PersonCard key={doc.id} doc={doc} currentUid={currentUid} profileCache={profileCache} />
         ))}
@@ -408,7 +408,7 @@ export default function Connections() {
 
         {/* Loading skeletons */}
         {isLoading && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((i) => (
               <div
                 key={i}

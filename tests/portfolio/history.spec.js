@@ -72,6 +72,7 @@ test("historical and forthcoming event photos load locally, with detailed event 
   await page.getByTestId("time-tab-past").click();
   const old = page.getByTestId("event-card-demo-event-winter-welcome");
   await old.scrollIntoViewIfNeeded();
+  await expect(old.getByTestId("event-card-going-badge")).toContainText("Went");
   await expect(old.getByTestId("event-card-date")).toContainText(String(new Date(Date.now() - 374 * 86400000).getFullYear()));
   await expect.poll(() => old.locator("img").evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   expect(external).toEqual([]);

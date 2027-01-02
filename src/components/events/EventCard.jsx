@@ -12,6 +12,7 @@ import Card from "../ui/Card";
 import EventCategoryBadge from "./EventCategoryBadge";
 import EventStatusBadge from "./EventStatusBadge";
 import RsvpStatusBadge from "./RsvpStatusBadge";
+import { getRsvpDisplayState } from "../../data/eventRsvps.js";
 import { EVENT_STATUSES } from "../../constants.js";
 
 function getEventDate(startAt) {
@@ -94,7 +95,7 @@ export default function EventCard({
             <EventStatusBadge event={event} />
             {isGoing && (
               <span data-testid="event-card-going-badge" className="inline-flex">
-                <RsvpStatusBadge state="going" />
+                <RsvpStatusBadge state={getRsvpDisplayState(event, isGoing)} />
               </span>
             )}
           </div>

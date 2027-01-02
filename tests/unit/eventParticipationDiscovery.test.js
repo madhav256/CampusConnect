@@ -247,6 +247,15 @@ describe("Milestone 21 — Unit 21.5: Participation Discovery Surfaces", () => {
       expect(renderedBadge.props.className).toContain("bg-emerald-50");
     });
 
+    it("reflects a past or cancelled RSVP instead of labelling it Going", () => {
+      const past = { ...EVENT_AI_HACKATHON, startAt: new Date(Date.now() - 86400000), endAt: new Date(Date.now() - 3600000) };
+      const pastBadge = findByTestId(renderComponent(EventCard, { event: past, isGoing: true }), "event-card-going-badge");
+      expect(findInReactTree(pastBadge, n => n.type === RsvpStatusBadge).props.state).toBe("attended_window_passed");
+      const cancelled = { ...EVENT_AI_HACKATHON, status: "cancelled" };
+      const cancelledBadge = findByTestId(renderComponent(EventCard, { event: cancelled, isGoing: true }), "event-card-going-badge");
+      expect(findInReactTree(cancelledBadge, n => n.type === RsvpStatusBadge).props.state).toBe("event_cancelled");
+    });
+
     it("does not render Going badge when isGoing is false", () => {
       const el = renderComponent(EventCard, {
         event: EVENT_AI_HACKATHON,

@@ -14,6 +14,8 @@ The interface follows **The Campus Atelier** design system: warm paper and ink t
 
 **[Open CampusConnect](https://madhav256.github.io/CampusConnect/)** to explore the deployed portfolio on GitHub Pages. You enter directly as fictional student Alex Chen; no account, Firebase credentials, emulator, or backend connection is required. Try the feed, student discovery, communities, messages and event RSVPs. In [AI Product Design Studio](https://madhav256.github.io/CampusConnect/#/events/portfolio-waitlist-workshop), join the waitlist, simulate a seat opening and claim the timed offer. Use **Reset demo** or reload to restore the fictional data.
 
+The fictional seed dataset spans more than twelve months: 143 student profiles (126 at North Campus, 17 at South Campus), 82 posts with actual local reactions and comments, 58 past/upcoming events, 181 connection records and 125 chat messages across 22 conversations. The ten bundled event photographs are original AI-generated illustrations of fictional campus life, not documentary photos of real institutions. Dates are relative to the demo session so the timeline stays current; reload resets changes. The real Firebase and emulator seed data are unchanged.
+
 To run the same portfolio locally with Node.js 22 installed:
 
 ```sh

@@ -106,15 +106,19 @@ test("profile editing and notification preference changes stay local and reactiv
 test("local community membership, post, and roster changes update the UI", async ({ page }) => {
   await page.goto("/#/communities/apex-design-collective");
   const members = page.getByTestId("community-stat-members");
-  await expect(members).toHaveText("3");
+  await expect(members).toHaveText(/^\d+$/);
+  const originalMembers = Number(await members.textContent());
+  const posts = page.getByTestId("community-stat-posts");
+  await expect(posts).toHaveText(/^\d+$/);
+  const originalPosts = Number(await posts.textContent());
   await page.getByTestId("join-community-button").click();
-  await expect(members).toHaveText("4");
+  await expect(members).toHaveText(String(originalMembers + 1));
   await page.locator("#community-post-content").fill("Fictional creative project");
   await page.getByTestId("community-post-submit").click();
   await expect(page.getByTestId("community-feed").getByText("Fictional creative project")).toBeVisible();
-  await expect(page.getByTestId("community-stat-posts")).toHaveText("2");
+  await expect(posts).toHaveText(String(originalPosts + 1));
   await page.getByTestId("leave-community-button").click();
-  await expect(members).toHaveText("3");
+  await expect(members).toHaveText(String(originalMembers));
   await expect(page.locator("#community-post-content")).toHaveCount(0);
   await page.goto("/#/communities/apex-ai-club");
   const panel = page.getByTestId("community-moderation-panel");
@@ -177,7 +181,8 @@ test("mobile event composer stays within viewport and creates an open-registrati
 test("feed comment and quick connect interactions remain available from a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/dashboard");
-  await page.getByRole("button", { name: "1 Comment", exact: true }).first().click();
+  const originalPost = page.getByText(/portfolio critique this Friday/).locator("..");
+  await originalPost.getByRole("button", { name: "1 Comment", exact: true }).click();
   await expect(page.getByText(/Count me in!/)).toBeVisible();
   const comment = page.getByPlaceholder("Write a comment...");
   await comment.fill("Fictional feedback");

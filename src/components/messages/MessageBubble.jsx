@@ -8,9 +8,13 @@ function formatMessageTime(timestamp) {
 
   if (isNaN(date.getTime())) return "";
 
-  return date.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit",
+  const now = new Date();
+  const time = { hour: "numeric", minute: "2-digit" };
+  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString([], time);
+  return date.toLocaleString([], {
+    month: "short", day: "numeric",
+    ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+    ...time,
   });
 }
 

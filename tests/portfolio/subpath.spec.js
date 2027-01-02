@@ -12,6 +12,7 @@ const types = {
   ".js": "text/javascript",
   ".css": "text/css",
   ".svg": "image/svg+xml",
+  ".webp": "image/webp",
 };
 let server;
 let origin;
@@ -81,6 +82,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       };
     });
     expect(loadedAssets).toEqual({ stylesheet: true, favicon: true });
+    const photo = page.getByTestId("event-hero-card").locator("img");
+    await expect(photo).toBeVisible();
+    await expect.poll(() => photo.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
     const rsvp = page.getByTestId("event-rsvp-card").getByTestId("event-rsvp-button");
     await expect(rsvp).toHaveText("Join Waitlist");

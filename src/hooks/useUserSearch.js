@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { fetchAllUsers } from "../services/userService";
 
-export const DIRECTORY_LIMIT = 100;
+// The static portfolio uses a local in-memory directory, not a Firestore read.
+export const DIRECTORY_LIMIT = import.meta.env.MODE === "portfolio" ? 200 : 100;
 
 export function useUserSearch(searchTerm = "", options = {}) {
   const campusId = typeof options === "string" ? options : options?.campusId || null;

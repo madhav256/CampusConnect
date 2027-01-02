@@ -731,6 +731,7 @@ describe("messageService", () => {
       expect(msgs).toHaveLength(1);
       expect(msgs[0].id).toBe("msg-101");
       expect(msgs[0].content).toBe("Real-time message test");
+      expect(callback.mock.calls[0][1]).toBe(mockSnapshot.docs);
     });
   });
 

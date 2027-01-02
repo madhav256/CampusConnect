@@ -3,6 +3,7 @@ import { CAMPUS_LIST } from "./campuses.js";
 import { COMMUNITY_LIST } from "../data/communities.js";
 import { buildEventFixtures } from "../data/events.js";
 import { createInitialEventCapacity } from "../data/eventCapacities.js";
+import { addPortfolioHistory } from "./portfolioHistory.js";
 import { PORTFOLIO_WAITLIST_EVENT_ID, PORTFOLIO_WAITLIST_ATTENDEE_ID } from "./waitlistScenario.js";
 
 export const PORTFOLIO_USER = {
@@ -119,5 +120,6 @@ export function buildPortfolioFixtures(now = Date.now()) {
   }])), lastMessage: { id: message.id, senderId: message.senderId, content: message.content, createdAt: message.createdAt },
   unreadCount: { [pair[0]]: 1, [pair[1]]: 0 }, createdAt: time(40), updatedAt: time(40) });
   put("conversations/" + id + "/messages/" + message.id, message);
+  addPortfolioHistory(data, now, PORTFOLIO_USER.uid);
   return data;
 }

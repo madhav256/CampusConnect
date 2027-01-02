@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { MessageSquare } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
@@ -15,6 +15,8 @@ export default function Messages() {
   const currentUid = user?.uid;
 
   const { conversations, isLoading, error } = useConversations();
+  const [query, setQuery] = useState("");
+  const [unreadOnly, setUnreadOnly] = useState(false);
 
   useEffect(() => {
     document.title = "Messages | CampusConnect";
@@ -30,15 +32,15 @@ export default function Messages() {
       <main
         id="main-content"
         tabIndex="-1"
-        className="flex-1 mx-auto w-full max-w-6xl p-2 sm:p-4 lg:p-6 overflow-hidden min-h-0"
+        className="flex-1 mx-auto w-full max-w-7xl p-2 sm:p-4 lg:p-6 overflow-hidden min-h-0"
       >
         <h1 className="sr-only">Messages</h1>
 
-        <div className="flex h-full w-full overflow-hidden rounded-2xl border border-border-warm bg-surface shadow-xs">
+        <div className="flex h-full w-full overflow-hidden rounded-2xl border border-border-warm bg-surface shadow-sm">
           {/* Left Pane: Conversation List */}
           {/* Visible on desktop (lg+), or on mobile when no conversation is selected */}
           <div
-            className={`w-full lg:w-84 xl:w-96 shrink-0 flex flex-col h-full border-r border-border-warm bg-surface ${
+            className={`w-full lg:w-80 xl:w-88 shrink-0 flex flex-col min-h-0 h-full lg:border-r border-border-warm bg-surface ${
               conversationId ? "hidden lg:flex" : "flex"
             }`}
           >
@@ -48,30 +50,35 @@ export default function Messages() {
               activeConversationId={conversationId}
               isLoading={isLoading}
               error={error}
+              query={query}
+              onQueryChange={setQuery}
+              unreadOnly={unreadOnly}
+              onUnreadOnlyChange={setUnreadOnly}
             />
           </div>
 
           {/* Right Pane: Active Thread or Placeholder */}
           {/* Visible on desktop (lg+), or on mobile when a conversation is selected */}
           <div
-            className={`flex-1 flex flex-col h-full min-w-0 bg-surface ${
+            className={`flex-1 flex flex-col h-full min-w-0 min-h-0 bg-surface ${
               conversationId ? "flex" : "hidden lg:flex"
             }`}
           >
             {conversationId ? (
               <MessageThread
+                key={conversationId}
                 conversationId={conversationId}
                 currentUid={currentUid}
                 conversation={activeConversation}
                 onBack={() => navigate("/messages")}
               />
             ) : (
-              <div className="hidden lg:flex flex-1 items-center justify-center p-8 text-center bg-paper/30">
+              <div className="hidden lg:flex flex-1 items-center justify-center p-8 text-center bg-paper-warm/40">
                 <EmptyState
                   compact
                   icon={MessageSquare}
-                  title="Your Messages"
-                  description="Select a conversation from the left to read and send messages."
+                  title="Your campus conversations"
+                  description="Pick a conversation from your inbox to keep the conversation going."
                 />
               </div>
             )}

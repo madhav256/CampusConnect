@@ -142,6 +142,18 @@ function querySnapshot(reference, previous = []) {
   return { docs, metadata, empty: !docs.length, size: docs.length, forEach: fn => docs.forEach(fn), docChanges: () => changes };
 }
 export const getDocs = async reference => querySnapshot(reference);
+
+// Portfolio-only embellishment of the fictional directory projection.
+// Membership is still dictated by directoryIndex. No public record (or
+// another campus) can create a directory result through this helper.
+export function getPortfolioDirectoryBio(uid, campusId) {
+  if (!campusId || records.get("users/" + localAuth.currentUser?.uid)?.campusId !== campusId) return "";
+  const entry = records.get("directoryIndex/" + uid);
+  const profile = records.get("publicProfiles/" + uid);
+  const account = records.get("users/" + uid);
+  if (entry?.campusId !== campusId || profile?.campusId !== campusId || account?.isDiscoverable === false) return "";
+  return typeof profile.bio === "string" ? profile.bio : "";
+}
 export const getDocsFromServer = getDocs;
 export const getCountFromServer = async reference => ({ data: () => ({ count: evaluate(reference).length }) });
 export function onSnapshot(reference, ...args) {

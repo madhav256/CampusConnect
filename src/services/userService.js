@@ -454,9 +454,22 @@ export async function fetchAllUsers(limitCount = 100, options = {}) {
 
   const snapshot = await getDocs(q);
 
-  const users = snapshot.docs.map((docSnap) =>
+  let users = snapshot.docs.map((docSnap) =>
     normalizePublicProfile(docSnap.id, docSnap.data()),
   );
+
+  // Only the static, fictional portfolio uses in-memory public records to
+  // enrich directory excerpts. Never broaden the production projection or
+  // add per-card Firebase reads. The directory result remains the only source
+  // of membership: a missing, hidden or other-campus public profile cannot
+  // create a directory entry through this optional join.
+  if (import.meta.env.MODE === "portfolio" && campusId && users.length) {
+    const { getPortfolioDirectoryBio } = await import("../portfolio/localSdk.js");
+    users = users.map((student) => ({
+      ...student,
+      bio: getPortfolioDirectoryBio(student.uid, campusId),
+    }));
+  }
 
   usersCacheMap.set(cacheKey, { data: users, timestamp: now });
   return users;

@@ -34,13 +34,20 @@ export default function CommunityCard({ community }) {
       <div>
         {/* Banner / Header Image or Fallback Header */}
         {community.bannerURL ? (
-          <div className="relative mb-4 h-28 w-full overflow-hidden rounded-xl bg-stone-100">
+          <div className="relative mb-4 h-36 w-full overflow-hidden rounded-xl bg-stone-100 sm:h-40">
             <img
               src={community.bannerURL}
               alt=""
               className="h-full w-full object-cover"
               loading="lazy"
+              decoding="async"
             />
+            {community.visibility && (
+              <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-surface/95 px-2.5 py-1 text-xs font-medium text-ink shadow-sm">
+                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{community.visibility === "campus_public" ? "Campus Public" : "Private"}</span>
+              </span>
+            )}
           </div>
         ) : (
           <div className="mb-4 flex items-center justify-between">

@@ -45,8 +45,8 @@ export default function Discover() {
       <Navbar />
       <PageContainer>
         <div className="mb-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-serif text-3xl font-bold tracking-tight text-ink">Discover Students</h1>
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <h1 className="font-serif text-2xl font-bold tracking-tight text-ink min-[380px]:text-3xl">Discover Students</h1>
             {campus && (
               <span id="discover-campus-badge" className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 border border-emerald-200/60">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
@@ -56,21 +56,21 @@ export default function Discover() {
           </div>
           <p className="mt-1 text-ink-muted">
             {campus
-              ? `Find and connect with classmates at ${campus.name} across departments, academic years, and skills.`
-              : "Find and connect with classmates across departments, academic years, and skills."}
+              ? `Find classmates at ${campus.name} by name or interest.`
+              : "Find classmates by name, department, year, or skill."}
           </p>
         </div>
 
-        <Card className="mb-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
-            <div className="min-w-0 sm:col-span-2 lg:col-span-1">
+        <Card padding="sm" className="mb-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-[2fr_1fr_1fr]">
+            <div className="min-w-0 col-span-2 lg:col-span-1">
               <label htmlFor="student-search" className="mb-1.5 block text-sm font-medium text-ink">Search students</label>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" aria-hidden="true" />
                 <input id="student-search" type="text" value={searchTerm}
                   onChange={(e) => { setSearchTerm(e.target.value); setVisibleCount(DIRECTORY_PAGE_SIZE); }}
                   placeholder="Name, department, year or skill"
-                  className="w-full rounded-xl border border-border-warm bg-surface py-2.5 pl-9 pr-10 text-sm text-ink placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/40"
+                  className={`w-full rounded-xl border border-border-warm bg-surface py-2.5 pl-9 text-sm text-ink placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/40 ${searchTerm ? "pr-10" : "pr-3"}`}
                 />
                 {searchTerm && (
                   <button type="button" onClick={() => { setSearchTerm(""); setVisibleCount(DIRECTORY_PAGE_SIZE); }}
@@ -82,14 +82,14 @@ export default function Discover() {
             <div className="min-w-0">
               <label htmlFor="student-department" className="mb-1.5 block text-sm font-medium text-ink">Department</label>
               <select id="student-department" className={selectClass} value={department} onChange={(e) => { setDepartment(e.target.value); setVisibleCount(DIRECTORY_PAGE_SIZE); }}>
-                <option value="">All departments</option>
+                <option value="">All</option>
                 {departments.map((value) => <option key={value}>{value}</option>)}
               </select>
             </div>
             <div className="min-w-0">
               <label htmlFor="student-year" className="mb-1.5 block text-sm font-medium text-ink">Academic year</label>
               <select id="student-year" className={selectClass} value={year} onChange={(e) => { setYear(e.target.value); setVisibleCount(DIRECTORY_PAGE_SIZE); }}>
-                <option value="">All years</option>
+                <option value="">All</option>
                 {years.map((value) => <option key={value}>{value}</option>)}
               </select>
             </div>
@@ -113,15 +113,15 @@ export default function Discover() {
           <EmptyState icon={Users} title="Find Your Classmates"
             description={campusId ? "Enter at least 2 characters to search, or clear the search to browse the directory." : "Enter at least 2 characters to search students by name, department, year, or skill."} />
         ) : isLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading students">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Loading students">
             {[1, 2, 3, 4, 5, 6].map((idx) => (
-              <div key={idx} className="animate-pulse rounded-2xl border border-border-warm bg-surface p-6 shadow-xs">
-                <div className="flex items-start gap-4">
-                  <div className="h-12 w-12 rounded-full bg-stone-200" />
+              <div key={idx} className="animate-pulse rounded-2xl border border-border-warm bg-surface p-4 shadow-xs">
+                <div className="flex items-start gap-3">
+                  <div className="h-16 w-16 shrink-0 rounded-full bg-stone-200" />
                   <div className="flex-1 space-y-2"><div className="h-4 w-3/4 rounded bg-stone-200" /><div className="h-3 w-1/2 rounded bg-stone-200" /></div>
                 </div>
-                <div className="mt-6 flex gap-2"><div className="h-6 w-16 rounded-full bg-stone-200" /><div className="h-6 w-20 rounded-full bg-stone-200" /></div>
-                <div className="mt-6 h-9 w-full rounded-xl bg-stone-200" />
+                <div className="mt-4 space-y-2"><div className="h-3 w-full rounded bg-stone-100" /><div className="h-3 w-3/4 rounded bg-stone-100" /><div className="h-6 w-1/2 rounded bg-stone-100" /></div>
+                <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border-warm pt-3"><div className="h-10 rounded-xl bg-stone-100" /><div className="h-10 rounded-xl bg-stone-100" /></div>
               </div>
             ))}
           </div>
@@ -144,9 +144,10 @@ export default function Discover() {
               />
             ) : (
               <>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {visible.slice(0, visibleCount).map((student) => <StudentCard key={student.uid} user={student}
                     isOwnProfile={student.uid === user?.uid}
+                    directoryCampusId={campusId}
                     onQuickConnect={user?.uid && campusId && student.campusId === campusId ? setSelectedStudent : undefined} />)}
                 </div>
                 {visible.length > DIRECTORY_PAGE_SIZE && (

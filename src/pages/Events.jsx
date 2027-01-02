@@ -401,19 +401,19 @@ export default function Events() {
     <div className="min-h-screen bg-paper text-ink">
       <Navbar />
 
-      <PageContainer>
+      <PageContainer className="pt-4 sm:pt-8">
         {/* Header Section */}
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-3 flex flex-col gap-2.5 sm:mb-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-serif text-3xl font-bold tracking-tight text-ink">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl">
                 Discover Campus Events
               </h1>
               {campus && (
                 <span
                   id="events-campus-badge"
                   data-testid="events-campus-badge"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 border border-emerald-200/60"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 border border-emerald-200/60"
                 >
                   <span
                     className="h-1.5 w-1.5 rounded-full bg-emerald-500"
@@ -423,10 +423,10 @@ export default function Events() {
                 </span>
               )}
             </div>
-            <p className="mt-1 text-ink-muted">
+            <p className="mt-1 text-sm leading-relaxed text-ink-muted sm:text-base">
               {campus
-                ? `Explore upcoming workshops, hackathons, and gatherings at ${campus.name}.`
-                : "Explore upcoming workshops, hackathons, and gatherings across your campus."}
+                ? `Workshops, hackathons, and gatherings at ${campus.name}.`
+                : "Workshops, hackathons, and gatherings across your campus."}
             </p>
           </div>
 
@@ -437,7 +437,7 @@ export default function Events() {
                 type="button"
                 onClick={() => setIsComposerOpen(true)}
                 data-testid="create-event-btn"
-                className="inline-flex items-center gap-2 rounded-xl bg-terracotta-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-terracotta-700 active:bg-terracotta-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
+                className="inline-flex items-center gap-2 rounded-xl bg-terracotta-600 px-3.5 py-2 text-sm sm:py-2.5 font-semibold text-white shadow-xs transition hover:bg-terracotta-700 active:bg-terracotta-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>Create Event</span>
@@ -459,7 +459,7 @@ export default function Events() {
         </div>
 
         {/* Search Bar */}
-        <div className="mb-3">
+        <div className="mb-2.5 sm:mb-3">
           <div className="relative">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-stone-400">
               <Search className="h-5 w-5" aria-hidden="true" />
@@ -469,7 +469,7 @@ export default function Events() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search title, organizer or venue"
-              className="w-full rounded-2xl border border-border-warm bg-surface py-3 pl-11 pr-10 text-ink placeholder-stone-400 shadow-xs transition focus:border-terracotta-600 focus:outline-none focus:ring-2 focus:ring-terracotta-500/20"
+              className="w-full rounded-2xl border border-border-warm bg-surface py-2.5 pl-11 pr-10 text-sm text-ink sm:py-3 sm:text-base placeholder-stone-400 shadow-xs transition focus:border-terracotta-600 focus:outline-none focus:ring-2 focus:ring-terracotta-500/20"
               aria-label="Search events"
             />
             {searchTerm && (
@@ -486,7 +486,7 @@ export default function Events() {
         </div>
 
         {/* Filter Bar */}
-        <div className="mb-5">
+        <div className="mb-3 sm:mb-5">
           <EventFilterBar
             timeRange={timeRange}
             onTimeRangeChange={setTimeRange}
@@ -502,7 +502,7 @@ export default function Events() {
 
         {/* Results Info Bar */}
         {!gridLoading && !gridError && totalItemCount > 0 && (
-          <div className="mb-4 flex items-center justify-between text-xs font-medium text-ink-muted">
+          <div className="mb-3 flex items-center justify-between text-xs font-medium text-ink-muted">
             <span data-testid="events-count-label">
               Showing {totalItemCount}{" "}
               {totalItemCount === 1 ? "event" : "events"}

@@ -1,22 +1,4 @@
-function formatMessageTime(timestamp) {
-  if (!timestamp) return "";
-  const date = timestamp?.toDate
-    ? timestamp.toDate()
-    : timestamp instanceof Date
-    ? timestamp
-    : new Date(timestamp);
-
-  if (isNaN(date.getTime())) return "";
-
-  const now = new Date();
-  const time = { hour: "numeric", minute: "2-digit" };
-  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString([], time);
-  return date.toLocaleString([], {
-    month: "short", day: "numeric",
-    ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
-    ...time,
-  });
-}
+import { formatMessageTime, toMessageDate } from "./messagePresentation";
 
 /**
  * Renders an individual chat message bubble with distinct styles
@@ -27,33 +9,33 @@ function formatMessageTime(timestamp) {
  *   isOwn: boolean,
  * }} props
  */
-export default function MessageBubble({ message, isOwn }) {
+export default function MessageBubble({ message, isOwn, grouped = false }) {
   const timeFormatted = formatMessageTime(message.createdAt);
 
   return (
     <div
-      className={`flex w-full ${isOwn ? "justify-end" : "justify-start"} my-1 px-1`}
+      className={`flex w-full ${isOwn ? "justify-end" : "justify-start"} ${grouped ? "mt-1" : "mt-3"}`}
     >
       <div
-        className={`group relative max-w-[85%] sm:max-w-[72%] rounded-2xl px-4 py-2.5 shadow-xs transition ${
+        className={`relative min-w-0 max-w-[90%] sm:max-w-[75%] rounded-2xl px-3 py-2.5 sm:px-4 shadow-xs transition ${
           isOwn
-            ? "rounded-tr-xs bg-terracotta-600 text-white"
-            : "rounded-tl-xs border border-border-warm bg-surface text-ink"
-        }`}
+            ? "bg-terracotta-600 text-white"
+            : "border border-border-warm bg-surface text-ink"
+        } ${isOwn ? "rounded-br-md" : "rounded-bl-md"}`}
       >
-        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed select-text">
+        <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed select-text">
           {message.content}
         </p>
 
         {timeFormatted && (
           <div
-            className={`mt-1 flex items-center gap-1 text-[10px] ${
+            className={`mt-1 flex items-center gap-1 text-[11px] ${
               isOwn
-                ? "justify-end text-terracotta-200"
+                ? "justify-end text-white/85"
                 : "justify-start text-ink-muted"
             }`}
           >
-            <time dateTime={message.createdAt?.toISOString?.() || ""}>
+            <time dateTime={toMessageDate(message.createdAt)?.toISOString() || ""} title={toMessageDate(message.createdAt)?.toLocaleString()}>
               {timeFormatted}
             </time>
           </div>

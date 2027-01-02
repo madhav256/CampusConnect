@@ -79,13 +79,14 @@ export default function Feed() {
         />
       ) : (
         <>
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
             {posts.map((post) => (
               <PostCard
                 key={post.id}
                 post={post}
                 currentUserId={user?.uid}
                 onDelete={removePost}
+                showContext
                 updatePost={updatePost}  // Pass the update function down
               />
             ))}

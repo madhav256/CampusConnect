@@ -25,10 +25,11 @@ export default function CommunityCard({ community }) {
     <Link
       to={`/communities/${community.id}`}
       data-testid={`community-card-${community.id}`}
-      className="group block h-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
+      className="group block h-full min-w-0 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
     >
       <Card
-        className="flex h-full flex-col justify-between transition duration-150 group-hover:border-stone-300 group-hover:shadow-sm"
+        padding="sm"
+        className="flex h-full min-w-0 flex-col sm:p-6 justify-between transition duration-150 group-hover:border-stone-300 group-hover:shadow-sm"
       >
       <div>
         {/* Banner / Header Image or Fallback Header */}
@@ -77,7 +78,7 @@ export default function CommunityCard({ community }) {
             <CommunityCategoryBadge category={community.category} />
           </div>
 
-          <h3 className="truncate font-serif text-lg font-bold tracking-tight text-ink">
+          <h3 className="break-words font-serif text-lg font-bold tracking-tight text-ink">
             {community.name || "Untitled Community"}
           </h3>
         </div>
@@ -89,7 +90,7 @@ export default function CommunityCard({ community }) {
       </div>
 
       {/* Engagement Stats Footer */}
-      <div className="mt-6 flex items-center justify-between border-t border-border-warm/60 pt-4 text-xs font-medium text-ink-muted">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 sm:mt-6 border-t border-border-warm/60 pt-4 text-xs font-medium text-ink-muted">
         <div className="flex items-center gap-1.5" data-testid="community-card-members">
           <Users className="h-4 w-4 text-stone-400" aria-hidden="true" />
           <span>{`${memberCount ?? "—"} ${memberCount === 1 ? "member" : "members"}`}</span>

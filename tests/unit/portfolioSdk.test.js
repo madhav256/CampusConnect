@@ -33,6 +33,23 @@ describe("isolated portfolio adapter", () => {
     expect(CAMPUS_LIST[0].name).toBe("Apex Institute of Technology");
   });
 
+  it("refreshes the fictional identity on profile edits and respects unsubscribe", async () => {
+    const auth = sdk.getAuth();
+    const previous = auth.currentUser.displayName;
+    const names = [];
+    const stop = sdk.onAuthStateChanged(auth, (user) => names.push(user.displayName));
+    try {
+      await Promise.resolve();
+      await sdk.updateProfile(auth.currentUser, { displayName: "Avery Chen" });
+      await sdk.updateProfile(auth.currentUser, { displayName: "Avery Chen" });
+      expect(names).toEqual([previous, "Avery Chen"]);
+    } finally {
+      stop();
+      await sdk.updateProfile(auth.currentUser, { displayName: previous });
+    }
+    expect(names).toEqual([previous, "Avery Chen"]);
+  });
+
   it("rejects real account and callable operations", async () => {
     await expect(sdk.createUserWithEmailAndPassword()).rejects.toThrow("Portfolio demo");
     await expect(sdk.signInWithEmailAndPassword()).rejects.toThrow("Portfolio demo");

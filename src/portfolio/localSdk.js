@@ -12,6 +12,7 @@ let records = buildPortfolioFixtures();
 let nextId = 0;
 let pending = Promise.resolve();
 const listeners = new Set();
+const authListeners = new Set();
 const singleton = {};
 const localAuth = { currentUser: { ...PORTFOLIO_USER } };
 
@@ -26,16 +27,27 @@ export const connectFunctionsEmulator = () => {};
 export const browserLocalPersistence = {};
 export const setPersistence = async () => {};
 export function onAuthStateChanged(auth, handler) {
-  let active = true;
-  queueMicrotask(() => { if (active) handler(auth.currentUser); });
-  return () => { active = false; };
+  const notify = () => {
+    if (authListeners.has(notify)) handler(auth.currentUser);
+  };
+  authListeners.add(notify);
+  queueMicrotask(notify);
+  return () => authListeners.delete(notify);
 }
 const disabled = () => new Error("Portfolio demo: real accounts and server actions are unavailable.");
 export async function createUserWithEmailAndPassword() { throw disabled(); }
 export async function signInWithEmailAndPassword() { throw disabled(); }
 export async function sendPasswordResetEmail() { throw disabled(); }
 export async function deleteUser() { throw disabled(); }
-export async function updateProfile(user, changes) { Object.assign(user, changes); }
+export async function updateProfile(user, changes) {
+  const changed = Object.entries(changes).some(([key, value]) => user[key] !== value);
+  Object.assign(user, changes);
+  // The fictional identity lives in memory. Refresh AuthContext after a profile
+  // edit without reloading (which would discard all portfolio session changes).
+  if (changed && user === localAuth.currentUser) {
+    for (const notify of authListeners) queueMicrotask(notify);
+  }
+}
 export async function signOut() { throw new Error("Use Reset demo to restart this fictional session."); }
 export const httpsCallable = (_functions, name) => async (payload) => serial(() => {
   const result = reducePortfolioWaitlist(records, name, payload, localAuth.currentUser.uid);

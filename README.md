@@ -2,6 +2,7 @@
 
 CampusConnect is a university student networking platform built with React, Tailwind CSS, and Firebase. It provides a real-time text feed, student discovery, academic profiles, canonical connection management, 1-to-1 private messaging, student communities, campus events, event RSVPs, event lifecycle management, resumable cancellation delivery, and capped-event capacity coordination with FIFO waitlists.
 
+- **[Live interactive demo](https://madhav256.github.io/CampusConnect/):** No sign-in or setup required; all campus and student data is fictional.
 - **Purpose:** Interactive portfolio showcase using entirely fictional campus and student data.
 - **Operating mode:** Local-first, with an isolated static portfolio build and a separate Firebase emulator engineering build (₹0 Firebase cloud spend).
 
@@ -11,16 +12,18 @@ The interface follows **The Campus Atelier** design system: warm paper and ink t
 
 ### Explore the browser-only portfolio
 
-With Node.js 22 installed:
+**[Open CampusConnect](https://madhav256.github.io/CampusConnect/)** to explore the deployed portfolio on GitHub Pages. You enter directly as fictional student Alex Chen; no account, Firebase credentials, emulator, or backend connection is required. Try the feed, student discovery, communities, messages and event RSVPs. In [AI Product Design Studio](https://madhav256.github.io/CampusConnect/#/events/portfolio-waitlist-workshop), join the waitlist, simulate a seat opening and claim the timed offer. Use **Reset demo** or reload to restore the fictional data.
+
+To run the same portfolio locally with Node.js 22 installed:
 
 ```sh
 npm ci
 npm run dev:portfolio
 ```
 
-Open the local URL printed by Vite. You enter directly as fictional student Alex Chen; no account, Firebase credentials, emulator, or backend connection is required. Try the feed, student discovery, communities, messages and event RSVPs. In **AI Product Design Studio**, join the waitlist, simulate a seat opening and claim the timed offer. Use **Reset demo** or reload to restore the fictional data.
+Open the local URL printed by Vite.
 
-For a release-shaped static preview, run `npm run build:portfolio` then `npm run preview:portfolio`. The only portfolio publishing artifact is `dist-portfolio/`. The local simulation illustrates the UI and does not replace Firestore Rules or Cloud Functions. A public URL for this build has not been verified.
+For a release-shaped static preview, run `npm run build:portfolio` then `npm run preview:portfolio`. The only portfolio publishing artifact is `dist-portfolio/`. The local simulation illustrates the UI and does not replace Firestore Rules or Cloud Functions. The public release's [source revision marker](https://madhav256.github.io/CampusConnect/portfolio-release.json) identifies the build currently served.
 
 ### Explore the full-stack Firebase emulator
 

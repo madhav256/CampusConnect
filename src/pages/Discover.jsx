@@ -15,6 +15,7 @@ function filterOptions(students, field, placeholder) {
     .filter((value) => value && value !== placeholder))].sort((a, b) => a.localeCompare(b));
 }
 
+const DIRECTORY_PAGE_SIZE = 12;
 const selectClass = "w-full rounded-xl border border-border-warm bg-surface px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-terracotta-500/40";
 
 export default function Discover() {
@@ -26,6 +27,7 @@ export default function Discover() {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [department, setDepartment] = useState("");
   const [year, setYear] = useState("");
+  const [visibleCount, setVisibleCount] = useState(DIRECTORY_PAGE_SIZE);
   const { results, students = [], isLoading, error, debouncedTerm, retry } = useUserSearch(searchTerm, campusId);
   const departments = filterOptions(students, "department", "Department not added");
   const years = filterOptions(students, "year", "Academic year not added");
@@ -36,7 +38,7 @@ export default function Discover() {
     (!year || student.year === year)
   );
   const hasFilters = Boolean(searchTerm.trim() || department || year);
-  const clearFilters = () => { setSearchTerm(""); setDepartment(""); setYear(""); };
+  const clearFilters = () => { setSearchTerm(""); setDepartment(""); setYear(""); setVisibleCount(DIRECTORY_PAGE_SIZE); };
 
   return (
     <div className="min-h-screen bg-paper text-ink">
@@ -66,12 +68,12 @@ export default function Discover() {
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" aria-hidden="true" />
                 <input id="student-search" type="text" value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) => { setSearchTerm(e.target.value); setVisibleCount(DIRECTORY_PAGE_SIZE); }}
                   placeholder="Name, department, year or skill"
                   className="w-full rounded-xl border border-border-warm bg-surface py-2.5 pl-9 pr-10 text-sm text-ink placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/40"
                 />
                 {searchTerm && (
-                  <button type="button" onClick={() => setSearchTerm("")}
+                  <button type="button" onClick={() => { setSearchTerm(""); setVisibleCount(DIRECTORY_PAGE_SIZE); }}
                     className="absolute inset-y-0 right-0 flex items-center px-3 text-stone-500 hover:text-ink"
                     aria-label="Clear search"><X className="h-4 w-4" aria-hidden="true" /></button>
                 )}
@@ -79,14 +81,14 @@ export default function Discover() {
             </div>
             <div className="min-w-0">
               <label htmlFor="student-department" className="mb-1.5 block text-sm font-medium text-ink">Department</label>
-              <select id="student-department" className={selectClass} value={department} onChange={(e) => setDepartment(e.target.value)}>
+              <select id="student-department" className={selectClass} value={department} onChange={(e) => { setDepartment(e.target.value); setVisibleCount(DIRECTORY_PAGE_SIZE); }}>
                 <option value="">All departments</option>
                 {departments.map((value) => <option key={value}>{value}</option>)}
               </select>
             </div>
             <div className="min-w-0">
               <label htmlFor="student-year" className="mb-1.5 block text-sm font-medium text-ink">Academic year</label>
-              <select id="student-year" className={selectClass} value={year} onChange={(e) => setYear(e.target.value)}>
+              <select id="student-year" className={selectClass} value={year} onChange={(e) => { setYear(e.target.value); setVisibleCount(DIRECTORY_PAGE_SIZE); }}>
                 <option value="">All years</option>
                 {years.map((value) => <option key={value}>{value}</option>)}
               </select>
@@ -141,11 +143,22 @@ export default function Discover() {
                 action={hasFilters && <button type="button" onClick={clearFilters} className="rounded-xl border border-border-warm px-4 py-2 text-sm font-medium text-ink hover:bg-stone-50">Reset search</button>}
               />
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {visible.map((student) => <StudentCard key={student.uid} user={student}
-                  isOwnProfile={student.uid === user?.uid}
-                  onQuickConnect={user?.uid && campusId && student.campusId === campusId ? setSelectedStudent : undefined} />)}
-              </div>
+              <>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {visible.slice(0, visibleCount).map((student) => <StudentCard key={student.uid} user={student}
+                    isOwnProfile={student.uid === user?.uid}
+                    onQuickConnect={user?.uid && campusId && student.campusId === campusId ? setSelectedStudent : undefined} />)}
+                </div>
+                {visible.length > DIRECTORY_PAGE_SIZE && (
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm text-ink-muted">Showing {Math.min(visibleCount, visible.length)} of {visible.length} students</p>
+                    {visibleCount < visible.length && (
+                      <button type="button" className="rounded-xl border border-border-warm bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-stone-300 focus-visible:ring-2 focus-visible:ring-terracotta-500"
+                        onClick={() => setVisibleCount(count => count + DIRECTORY_PAGE_SIZE)}>Show more students</button>
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </section>
         )}

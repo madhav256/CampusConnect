@@ -350,7 +350,7 @@ export function subscribeToConversations(
  * Scoped strictly to the active conversation window.
  *
  * @param {string} conversationId
- * @param {function} callback - Receives normalized message array (newest first)
+ * @param {function} callback - Receives normalized messages (newest first) and raw snapshots for the paging cursor
  * @param {function} [onError] - Optional error handler
  * @param {number} [limitCount=25]
  * @returns {function} Unsubscribe function
@@ -376,7 +376,9 @@ export function subscribeToConversationMessages(
       const messages = snapshot.docs.map((docSnap) =>
         normalizeMessage(docSnap.id, docSnap.data())
       );
-      callback(messages);
+      // Keep the exact document cursor: a normalized message object is not
+      // a Firestore snapshot and cannot be used with startAfter(snapshot).
+      callback(messages, snapshot.docs);
     },
     (error) => {
       // If the conversation doc does not exist yet (before the first message is sent),

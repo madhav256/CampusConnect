@@ -16,6 +16,7 @@ function formatTimestamp(timestamp) {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
+    ...(date.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}),
     hour: "numeric",
     minute: "2-digit",
   }).format(date);

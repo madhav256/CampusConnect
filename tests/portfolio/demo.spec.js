@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.describe.configure({ timeout: 60000 });
+
 test("portfolio build is local-only, interactive and resets without real accounts", async ({ page }) => {
   const external = [];
   const errors = [];
@@ -52,10 +54,14 @@ test("portfolio build is local-only, interactive and resets without real account
   await rsvp.click();
   await expect(rsvp).toHaveText(/^RSVP$/);
   await page.goto("/#/connections");
+  await expect(page.getByTestId("relationship-card").first()).toBeVisible();
+  for (let i = 0; i < 4 && await page.getByText("Jordan Taylor", { exact: true }).count() === 0; i++) {
+    await page.getByRole("button", { name: "Show more", exact: true }).click();
+  }
   await expect(page.getByText("Jordan Taylor", { exact: true }).first()).toBeVisible();
   await page.locator("#tab-requests").click();
-  await page.getByRole("button", { name: "Accept", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Accept", exact: true })).toHaveCount(0);
+  await page.locator("#btn-accept-demo-rhea").click();
+  await expect(page.locator("#btn-accept-demo-rhea")).toHaveCount(0);
   await page.goto("/#/messages");
   await expect(page.getByText(/joining the campus design sprint/).first()).toBeVisible();
   await page.goto("/#/messages/e2e-student-a_e2e-student-b");

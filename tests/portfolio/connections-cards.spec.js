@@ -1,0 +1,42 @@
+import { expect, test } from "@playwright/test";
+
+test("connection cards show public profile context and preserve actions at narrow widths", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/#/connections");
+  const cards = page.getByTestId("relationship-card");
+  await expect(cards).toHaveCount(12);
+  const connected = cards.first();
+  await expect(connected.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(connected.getByTestId("relationship-bio")).toBeVisible();
+  await expect(connected.getByLabel("Skills")).toBeVisible();
+  await expect(connected.getByRole("link", { name: "Message" })).toBeVisible();
+  await expect(connected.getByRole("link", { name: "View Profile" })).toBeVisible();
+  const messageHref = await connected.getByRole("link", { name: "Message" }).getAttribute("href");
+  const profileHref = await connected.getByRole("link", { name: "View Profile" }).getAttribute("href");
+  await connected.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(connected.getByText("Remove connection?")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await connected.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(connected.getByText("Remove connection?")).toHaveCount(0);
+  await connected.getByRole("link", { name: "View Profile" }).click();
+  await expect(page).toHaveURL(new RegExp(profileHref.replace("#", "\\#") + "$"));
+  await page.goto("/#/connections");
+  await cards.first().getByRole("link", { name: "Message" }).click();
+  await expect(page).toHaveURL(new RegExp(messageHref.replace("#", "\\#") + "$"));
+
+  await page.goto("/#/connections");
+  await page.locator("#tab-requests").click();
+  const incoming = cards.filter({ hasText: "Rhea Kapoor" });
+  await expect(incoming.getByText("Incoming request", { exact: true })).toBeVisible();
+  await expect(incoming.getByRole("button", { name: "Accept" })).toBeVisible();
+  await expect(incoming.getByRole("button", { name: "Decline" })).toBeVisible();
+  const outgoing = cards.filter({ hasText: "Request sent" }).first();
+  await outgoing.getByRole("button", { name: "Cancel Request" }).click();
+  await expect(outgoing.getByText("Cancel request?")).toBeVisible();
+  await outgoing.getByRole("button", { name: "Keep" }).click();
+  await expect(outgoing.getByText("Cancel request?")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await incoming.getByRole("button", { name: "Accept" }).click();
+  await expect(incoming).toHaveCount(0);
+  await expect(page.locator("#tab-connections")).toContainText("38");
+});

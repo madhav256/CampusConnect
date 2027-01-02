@@ -43,8 +43,18 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border-warm bg-paper/90 backdrop-blur-md">
+      {import.meta.env.MODE === "portfolio" && (
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-terracotta-50 px-3 py-1.5 text-center text-xs text-terracotta-800">
+          <span><strong>Portfolio demo</strong> · Fictional data · Changes reset on reload</span>
+          <button type="button" className="font-semibold underline underline-offset-2 focus-visible:ring-2" onClick={() => window.location.reload()}>Reset demo</button>
+        </div>
+      )}
       <a
         href="#main-content"
+        onClick={import.meta.env.MODE === "portfolio" ? (event) => {
+          event.preventDefault();
+          document.getElementById("main-content")?.focus();
+        } : undefined}
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-4 focus:z-50 focus:rounded-xl focus:bg-terracotta-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
       >
         Skip to main content

@@ -7,6 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   globalIgnores([
     'dist',
+    'dist-portfolio',
     '**/.wrangler/**',
     '**/node_modules/**',
     'experiments/**/dist/**',

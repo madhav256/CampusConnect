@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, HashRouter, Navigate, Routes, Route } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -32,13 +32,15 @@ function PageLoadingFallback() {
 }
 
 function App() {
+  const portfolio = import.meta.env.MODE === "portfolio";
+  const Router = portfolio ? HashRouter : BrowserRouter;
   return (
     <ErrorBoundary>
-      <BrowserRouter>
+      <Router>
         <Suspense fallback={<PageLoadingFallback />}>
           <Routes>
-            <Route path="/" element={<Login />} />
-            <Route path="/register" element={<Register />} />
+            <Route path="/" element={portfolio ? <Navigate to="/dashboard" replace /> : <Login />} />
+            <Route path="/register" element={portfolio ? <Navigate to="/dashboard" replace /> : <Register />} />
 
             <Route
               path="/dashboard"
@@ -147,7 +149,7 @@ function App() {
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
-      </BrowserRouter>
+      </Router>
     </ErrorBoundary>
   );
 }

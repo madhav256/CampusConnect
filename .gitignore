@@ -47,3 +47,5 @@ playwright/.cache/
 # Local assistant configuration
 .claude/
 
+
+/dist-portfolio/

@@ -1,12 +1,22 @@
 # CampusConnect — Recruiter Demo Guide
 
-This guide is an internal reference for demonstrating the current CampusConnect platform and explaining its engineering trade-offs. It describes implemented behavior only; future work is labeled separately.
+CampusConnect is a portfolio showcase with fictional campuses, student personas, and activity. It is not intended for real university onboarding or real student registration.
+
+## Browser-only portfolio mode
+
+Run `npm ci` and `npm run dev:portfolio`, or build with `npm run build:portfolio` and preview with `npm run preview:portfolio`. The static build is in `dist-portfolio/`, separate from the normal app build. No Firebase project, credentials, emulator, external fonts, or account creation is required. The app opens directly as a fictional student using existing pages and service calls; state is held only in the current page and resets on reload. Real sign-up and login routes redirect to the demo dashboard. Do not enter real personal information.
+
+The browser-only adapter illustrates the social feed, directory, connections, messages, communities, and ordinary event RSVP workflows. It does not implement Firestore Rules, distributed concurrency, Cloud Tasks or server callables. Use the emulator path below for the complete engineering and capped-event/automated waitlist demonstration. Any existing hosted demo is separate; its current version has not been verified.
+
+## Full Firebase emulator engineering demo
+
+In a clean local environment with no inherited cloud project/alternate emulator hosts, start `npm run emulators:full`, wait for readiness, run `node scripts/seedE2E.mjs` in another terminal, then `npm run dev:local`. Use the disposable local credentials documented in [Local Dev Guide](LOCAL_DEV_GUIDE.md); no cloud credentials are required. This guide describes implemented behavior only; future work is labeled separately.
 
 ---
 
 ## 1. Quick demo script
 
-This sequence demonstrates the seeded workflow across core social and event domains without mutating seeded live relationships.
+This sequence demonstrates the seeded **local emulator** workflow across core social and event domains using disposable synthetic relationships.
 
 ```text
 / (landing and demo login)
@@ -83,9 +93,9 @@ This sequence demonstrates the seeded workflow across core social and event doma
 
 ### Option A local-first zero-cost architecture
 
-CampusConnect operates strictly on the **Firebase Spark plan** at **₹0 cloud spend**:
-- Frontend: Single-page application served via Firebase Hosting.
-- Data & Auth: Managed Cloud Firestore and Firebase Authentication.
+CampusConnect development uses local emulators and a browser-only portfolio mode at **₹0 Firebase cloud spend**. The underlying architecture is designed for Firebase:
+- Frontend: Single-page application; the portfolio build can use static hosting without a Firebase backend.
+- Data & Auth: Firestore and Firebase Authentication in the engineering build; local-only adapter in the portfolio build.
 - Server microservices: Google Cloud Functions v2 (HTTPS callables, Cloud Tasks queue workers, scheduled sweepers, and Firestore triggers) execute locally using the Firebase Emulator Suite (`demo-campusconnect-rules-test`).
 - Production cloud deployment of Cloud Functions/Tasks is deferred pending cloud plan decisions.
 - An alternative edge worker proposal ([`ADR-025.md`](ADR-025.md)) evaluating Cloudflare Workers Free remains `PROPOSED — PENDING EXPLICIT APPROVAL`.
@@ -100,7 +110,7 @@ CampusConnect operates strictly on the **Firebase Spark plan** at **₹0 cloud s
 ### Multi-tenant isolation & security rules as source of truth
 
 - UI checks provide user feedback, but `firestore.rules` is the authoritative authorization boundary.
-- All primary collections enforce strict tenant scoping (`campusId == getUserCampusId()`). Cross-tenant access is rejected with `permission-denied`.
+- Campus-scoped collections use tenant checks. Firestore Rules and emulator tests document the exact scope, including legacy compatibility; the portfolio adapter does not enforce server authorization.
 - Section 7 rules govern capacity coordinators, sequential waitlist slots, and private member records.
 - Server-only collections (`eventWaitlistContinuations`, `eventWaitlistOutbox`, `systemWaitlistJobs`) are completely locked against client access (`allow read, write: if false;`).
 
@@ -124,9 +134,9 @@ Transactionally writing notifications inside the promotion callable would increa
 
 Current limitations include:
 
-- Automated testing includes 1,032 unit tests across 55 files + 16 Cloud Functions boundary tests = 1,048 total tests (`npm run test:unit`), 579 Firestore security rules tests (`npm run test:rules`), and 76 Playwright E2E browser tests across 16 spec files (`npm run test:e2e`).
+- [GitHub CI](https://github.com/madhav256/CampusConnect/actions) runs the current unit, Firestore Rules, Cloud Functions boundary, build, and Playwright E2E suites.
 - Directory search uses client-side filtering over the `directoryIndex` projection rather than an external indexed search engine (e.g. Algolia or Typesense).
-- Notifications are bounded to the newest 30 items rather than cursor-paginated.
+- The inbox keeps the newest 30 notifications live and loads older history on demand. The navbar badge reflects recent notifications only. Inbox counts and bulk actions apply to loaded, preference-visible items.
 - No media upload or Firebase Storage integration (initials avatar fallback).
 - No post editing, sharing, bookmarks, or global marketplace.
 - Event ticketing, payment processing, QR check-in, and verified attendance tracking remain deferred.
@@ -139,8 +149,8 @@ Current limitations include:
 | Issue | Cause | Resolution |
 | --- | --- | --- |
 | Demo login fails locally | Demo environment variables are absent or do not match seeded Auth account. | Check `.env.local` for `VITE_DEMO_USER_EMAIL` and `VITE_DEMO_USER_PASSWORD`. |
-| Feed, events, or directory empty | The local Firebase emulator is not seeded or points at an unseeded project. | Run `npm run seed:demo` with Admin credentials or execute against the local emulator suite. |
-| Waitlist actions fail | Cloud Functions emulator is not running or emulators were not started with `--only firestore,auth,functions`. | Start emulators with `npx firebase emulators:start --only firestore,auth,functions` or run E2E suites via `npm run test:e2e`. |
+| Feed, events, or directory empty | The local Firebase emulator is not seeded or points at an unseeded project. | Use the clean local emulator workflow above and `node scripts/seedE2E.mjs`. |
+| Waitlist actions fail | Cloud Functions emulator is not running or emulators were not started with `--only firestore,auth,functions`. | Start emulators with `npm run emulators:full` or run E2E suites via `npm run test:e2e`. The browser-only demo does not emulate server-driven waitlists. |
 | Development audit panel is not visible | The application is running in a production build (`npm run preview`). | The panel is intentionally development-only (`npm run dev`); inspect the regular settings UI instead. |
 
 The seeder uses explicit demo ID whitelists, merge-only writes, and no bulk deletion routines. Never commit service-account credentials.
@@ -153,4 +163,4 @@ The seeder uses explicit demo ID whitelists, merge-only writes, and no bulk dele
 >
 > It delivers an editorial text feed, bounded student discovery, canonical connection management, 1-to-1 private messaging, student communities, and a comprehensive campus event platform. The event architecture features role-based lifecycle management, attendee RSVPs, resumable cancellation delivery ledgers, and concurrency-safe capped events with automated FIFO waitlists and live seat offers conforming to ADR-024 Revision 33.
 >
-> The codebase is reinforced by 1,048 Vitest unit/boundary tests, 579 Firestore Security Rules regression tests, and 76 Playwright E2E browser tests, maintaining clean architectural boundaries and zero cloud spend.
+> The codebase is reinforced by Vitest unit and boundary tests, Firestore Security Rules regression tests, and Playwright E2E browser tests, maintaining clean architectural boundaries and zero cloud spend.

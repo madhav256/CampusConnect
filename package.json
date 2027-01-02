@@ -25,7 +25,11 @@
     "dev:local": "vite --mode e2e",
     "emulators:full": "firebase emulators:start --project demo-campusconnect-rules-test --only firestore,auth,functions",
     "check:release-config": "node scripts/checkWebReleaseConfig.mjs",
-    "build:release": "npm run check:release-config && npm run build"
+    "build:release": "npm run check:release-config && npm run build",
+    "dev:portfolio": "vite --mode portfolio",
+    "build:portfolio": "vite build --mode portfolio",
+    "preview:portfolio": "vite preview --mode portfolio",
+    "test:portfolio": "npm run build:portfolio && playwright test --config playwright.portfolio.config.js"
   },
   "dependencies": {
     "firebase": "^12.15.0",

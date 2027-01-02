@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Loader2, RefreshCw, MessageSquare } from "lucide-react";
 import {
@@ -12,6 +12,7 @@ import Button from "../ui/Button";
 import MessageBubble from "./MessageBubble";
 import MessageComposer from "./MessageComposer";
 import DisconnectedNotice from "./DisconnectedNotice";
+import { messageDayKey, formatMessageDay, toMessageDate } from "./messagePresentation";
 
 /**
  * Renders the active message thread, including header, auto-scrolling message list,
@@ -167,15 +168,15 @@ export default function MessageThread({
   }, [messages, isLoading, currentUid]);
 
   return (
-    <div className="flex h-full flex-col bg-surface">
+    <div className="flex h-full min-h-0 min-w-0 flex-col bg-surface">
       {/* Thread Header */}
-      <div className="flex items-center justify-between border-b border-border-warm bg-surface/90 px-4 py-3 backdrop-blur-xs">
-        <div className="flex items-center gap-3">
+      <div className="flex shrink-0 min-w-0 items-center justify-between border-b border-border-warm bg-surface px-3 py-3 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           {onBack && (
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center justify-center rounded-xl p-1.5 text-stone-600 hover:bg-stone-100 hover:text-ink lg:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-stone-600 hover:bg-stone-100 hover:text-ink lg:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
               aria-label="Back to conversations list"
             >
               <ArrowLeft className="h-5 w-5" />
@@ -184,18 +185,20 @@ export default function MessageThread({
 
           <Link
             to={peerUid ? `/users/${peerUid}` : "#"}
-            className="group flex items-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 rounded-lg"
+            className="group flex min-w-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
           >
-            <Avatar name={peerName} photoURL={peerPhoto} size="md" />
-            <div>
-              <h3 className="font-serif text-base font-bold tracking-tight text-ink group-hover:text-terracotta-700 transition">
+            <Avatar name={peerName} photoURL={peerPhoto} size="md" className="shrink-0" />
+            <div className="min-w-0">
+              <h3 className="font-serif text-lg font-bold tracking-tight text-ink truncate group-hover:text-terracotta-700 transition">
                 {peerName}
               </h3>
               <p className="text-xs text-ink-muted">
-                {isDisconnected ? (
+                {isConnLoading ? (
+                  <span>Checking connection…</span>
+                ) : isDisconnected ? (
                   <span className="font-medium text-amber-700">Disconnected</span>
                 ) : (
-                  <span className="text-emerald-700 font-medium">Connected</span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">Connected</span>
                 )}
               </p>
             </div>
@@ -207,7 +210,7 @@ export default function MessageThread({
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto p-4 space-y-2 bg-paper/40"
+        className="flex-1 min-h-0 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5 bg-paper-warm/60 [overflow-anchor:none]"
       >
         {/* Pagination Trigger / Status */}
         {hasMore && messages.length > 0 && (
@@ -245,7 +248,7 @@ export default function MessageThread({
         )}
 
         {!hasMore && messages.length > 0 && (
-          <p className="py-2 text-center text-[11px] text-ink-muted/80 uppercase tracking-wider font-medium">
+          <p className="py-2 text-center text-[11px] text-ink-muted uppercase tracking-wider font-medium">
             Beginning of conversation
           </p>
         )}
@@ -294,20 +297,36 @@ export default function MessageThread({
 
         {/* Messages */}
         {!isLoading &&
-          messages.map((msg) => (
-            <MessageBubble
-              key={msg.id}
-              message={msg}
-              isOwn={msg.senderId === currentUid}
-            />
-          ))}
+          messages.map((msg, index) => {
+            const previous = messages[index - 1];
+            const dayKey = messageDayKey(msg.createdAt);
+            const newDay = !previous || messageDayKey(previous.createdAt) !== dayKey;
+            const currentDate = toMessageDate(msg.createdAt);
+            const previousDate = toMessageDate(previous?.createdAt);
+            const grouped = !newDay && previous.senderId === msg.senderId
+              && currentDate && previousDate && currentDate.getTime() - previousDate.getTime() <= 5 * 60 * 1000;
+            return (
+              <Fragment key={msg.id}>
+                {newDay && (
+                  <div data-testid="message-date-separator" className="flex items-center justify-center gap-3 py-3 text-xs text-ink-muted">
+                    <div className="h-px min-w-0 max-w-24 flex-1 bg-border-warm" aria-hidden="true" />
+                    <time dateTime={currentDate ? dayKey : undefined} className="shrink-0 rounded-full border border-border-warm bg-surface/80 px-3 py-1 font-medium">
+                      {formatMessageDay(msg.createdAt)}
+                    </time>
+                    <div className="h-px min-w-0 max-w-24 flex-1 bg-border-warm" aria-hidden="true" />
+                  </div>
+                )}
+                <MessageBubble message={msg} isOwn={msg.senderId === currentUid} grouped={Boolean(grouped)} />
+              </Fragment>
+            );
+          })}
 
         <div ref={messagesEndRef} />
       </div>
 
       {/* Disconnected Notice */}
       {isDisconnected && (
-        <div className="p-3 border-t border-border-warm bg-surface">
+        <div className="shrink-0 p-3 border-t border-border-warm bg-surface">
           <DisconnectedNotice />
         </div>
       )}

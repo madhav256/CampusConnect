@@ -101,3 +101,40 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     expect(errors).toEqual([]);
   });
 }
+
+test("fictional portraits and community covers render at the GitHub Pages subpath", async ({ page }) => {
+  const bad = [];
+  page.on("pageerror", error => bad.push(error.message));
+  page.on("response", response => { if (response.status() >= 400) bad.push(response.url()); });
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin || !url.pathname.startsWith(mount)) {
+      bad.push(url.href);
+      return route.abort();
+    }
+    return route.continue();
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}${mount}#/users/e2e-student-b`);
+  const portrait = page.getByAltText("Jordan Taylor avatar").first();
+  await portrait.scrollIntoViewIfNeeded();
+  await expect.poll(() => portrait.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  const portraitPath = await portrait.evaluate(img => new URL(img.src).pathname);
+  expect(portraitPath).toMatch(/^\/CampusConnect\/portfolio-portraits\/[^/]+\.webp$/);
+
+  await page.goto(`${origin}${mount}#/communities`);
+  const cover = page.getByTestId("community-card-apex-ai-club").locator("img").first();
+  await cover.scrollIntoViewIfNeeded();
+  await expect.poll(() => cover.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(await cover.evaluate(img => new URL(img.src).pathname)).toMatch(/^\/CampusConnect\/portfolio-communities\/[^/]+\.webp$/);
+  await page.getByTestId("community-card-apex-ai-club").click();
+  const hero = page.getByTestId("community-hero").locator("img").first();
+  await expect.poll(() => hero.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  expect(bad).toEqual([]);
+});
+
+test("an unavailable portrait falls back to the existing initials", async ({ page }) => {
+  await page.route("**/portfolio-portraits/*.webp", route => route.abort());
+  await page.goto(`${origin}${mount}#/users/e2e-student-b`);
+  await expect(page.locator('[aria-label="Jordan Taylor avatar"]')).toHaveText("JT");
+});

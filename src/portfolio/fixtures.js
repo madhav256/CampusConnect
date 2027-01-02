@@ -4,11 +4,12 @@ import { COMMUNITY_LIST } from "../data/communities.js";
 import { buildEventFixtures } from "../data/events.js";
 import { createInitialEventCapacity } from "../data/eventCapacities.js";
 import { addPortfolioHistory } from "./portfolioHistory.js";
+import { applyPortfolioMedia, portfolioPortrait } from "./portfolioMedia.js";
 import { PORTFOLIO_WAITLIST_EVENT_ID, PORTFOLIO_WAITLIST_ATTENDEE_ID } from "./waitlistScenario.js";
 
 export const PORTFOLIO_USER = {
   uid: "e2e-student-a", email: "alex@demo.example", displayName: "Alex Chen",
-  photoURL: null, emailVerified: true,
+  photoURL: portfolioPortrait("e2e-student-a"), emailVerified: true,
 };
 
 // Replace institutional display copy only; tenant IDs, slugs and fixture keys stay intact.
@@ -121,5 +122,6 @@ export function buildPortfolioFixtures(now = Date.now()) {
   unreadCount: { [pair[0]]: 1, [pair[1]]: 0 }, createdAt: time(40), updatedAt: time(40) });
   put("conversations/" + id + "/messages/" + message.id, message);
   addPortfolioHistory(data, now, PORTFOLIO_USER.uid);
+  applyPortfolioMedia(data);
   return data;
 }

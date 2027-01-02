@@ -98,6 +98,12 @@ function formatTimeRange(startVal, endVal) {
     minute: "2-digit",
   }).format(end);
 
+  if (start.toDateString() !== end.toDateString()) {
+    const endDateStr = new Intl.DateTimeFormat("en-US", {
+      month: "short", day: "numeric", ...(start.getFullYear() !== end.getFullYear() ? { year: "numeric" } : {}),
+    }).format(end);
+    return `${startTimeStr} – ${endDateStr}, ${endTimeStr}`;
+  }
   return `${startTimeStr} – ${endTimeStr}`;
 }
 
@@ -271,13 +277,32 @@ export default function EventDetail() {
   const formattedDate = formatFullDate(event.startAt);
   const formattedTime = formatTimeRange(event.startAt, event.endAt);
   const isCommunityOnly = event.visibility === EVENT_VISIBILITIES.COMMUNITY_ONLY;
+  const startDate = event.startAt?.toDate ? event.startAt.toDate() : event.startAt ? new Date(event.startAt) : null;
+  const hasDate = startDate && Number.isFinite(startDate.getTime());
+  // Display only information already resolved by the existing participation hooks.
+  // The RSVP button retains responsibility for permissions, lifecycle and mutations.
+  const registrationSummary = isCancelled
+    ? "Event cancelled"
+    : temporalState === "completed"
+    ? "Event ended"
+    : temporalState === "ongoing"
+    ? "Event underway"
+    : waitlist.isOffered
+    ? "Seat offered"
+    : waitlist.isOnWaitlist
+    ? "On the waitlist"
+    : rsvp
+    ? "Your RSVP is confirmed"
+    : isCapped && capacityMetrics?.canJoinWaitlist && !capacityMetrics?.canDirectRsvp
+    ? "Waitlist available"
+    : "Your registration";
 
   return (
     <div className="min-h-screen bg-paper text-ink">
       <Navbar />
 
       <PageContainer>
-        <div className="space-y-6 pb-24 lg:pb-0">
+        <div className="space-y-4 pb-36 sm:space-y-6 lg:pb-0">
           {/* Back Navigation */}
           <div>
             <Link
@@ -434,74 +459,113 @@ export default function EventDetail() {
             />
           )}
 
-          {/* Event Header Banner / Hero Card */}
+          {/* Event Header: photography and readable title/schedule, rather than text over the image. */}
           <div
             data-testid="event-hero-card"
-            className="overflow-hidden rounded-3xl border border-border-warm bg-surface shadow-xs"
+            className={`overflow-hidden rounded-3xl border border-border-warm bg-surface shadow-xs ${event.imageURL ? "grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}`}
           >
-            {event.imageURL ? (
-              <div className="relative h-56 sm:h-72 lg:h-80 w-full overflow-hidden bg-stone-100">
+            {event.imageURL && (
+              <div className="relative aspect-[16/9] overflow-hidden bg-paper-warm sm:aspect-auto sm:min-h-60">
                 <img
                   src={event.imageURL}
                   alt={event.title || "Event banner"}
-                  className="h-full w-full object-cover"
+                  className="absolute inset-0 h-full w-full object-cover"
+                  decoding="async"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
-                <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6">
-                  <div className="flex flex-wrap items-center gap-2 mb-2">
-                    <EventCategoryBadge category={event.category} />
-                    <EventStatusBadge event={event} />
-                  </div>
-                  <h1
-                    data-testid="event-detail-title"
-                    className={`font-serif text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white ${
-                      isCancelled ? "line-through opacity-85" : ""
-                    }`}
-                  >
-                    {event.title}
-                  </h1>
-                </div>
               </div>
-            ) : (
-              <div className="relative bg-gradient-to-br from-terracotta-50/70 via-surface to-stone-100 p-6 sm:p-8 border-b border-border-warm/60">
-                <div className="flex flex-wrap items-center gap-2 mb-3">
-                  <EventCategoryBadge category={event.category} />
-                  <EventStatusBadge event={event} />
-                </div>
+            )}
+            <div className={`flex min-w-0 flex-col justify-center gap-3 p-4 sm:gap-4 sm:p-6 lg:p-8 ${event.imageURL ? "" : "bg-gradient-to-br from-terracotta-50/70 via-surface to-paper"}`}>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <EventCategoryBadge category={event.category} />
+                <EventStatusBadge event={event} />
+              </div>
+              <div className="min-w-0">
                 <h1
                   data-testid="event-detail-title"
-                  className={`font-serif text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-ink ${
-                    isCancelled ? "line-through text-stone-500" : ""
-                  }`}
+                  className={`break-words font-serif text-2xl font-bold leading-tight tracking-tight text-ink sm:text-3xl lg:text-4xl ${isCancelled ? "line-through text-stone-500" : ""}`}
                 >
                   {event.title}
                 </h1>
                 {event.organizerName && (
                   <p
                     data-testid="event-detail-organizer"
-                    className="mt-2 text-sm text-ink-muted"
+                    className="mt-2 break-words text-sm leading-relaxed text-ink-muted"
                   >
-                    Organized by{" "}
-                    <span className="font-semibold text-stone-800">
-                      {event.organizerName}
-                    </span>
+                    Organized by <span className="font-semibold text-stone-800">{event.organizerName}</span>
                   </p>
                 )}
               </div>
-            )}
+              <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-border-warm bg-paper p-3">
+                {hasDate ? (
+                  <span aria-hidden="true" className="flex w-12 shrink-0 flex-col items-center rounded-xl border border-terracotta-100 bg-surface px-1 py-1.5 text-terracotta-800 shadow-xs">
+                    <span className="text-[10px] font-semibold uppercase tracking-widest">{new Intl.DateTimeFormat("en-US", { month: "short" }).format(startDate)}</span>
+                    <span className="font-serif text-2xl font-bold leading-none">{startDate.getDate()}</span>
+                  </span>
+                ) : (
+                  <Calendar className="h-5 w-5 shrink-0 text-terracotta-600" aria-hidden="true" />
+                )}
+                <div className="min-w-0">
+                  <p data-testid="event-detail-date" className="break-words text-sm font-semibold leading-snug text-ink">{formattedDate}</p>
+                  <div className="mt-1 flex min-w-0 items-center gap-1.5">
+                    <Clock className="h-4 w-4 shrink-0 text-terracotta-600" aria-hidden="true" />
+                    <p data-testid="event-detail-time" className="break-words text-xs font-medium text-ink-muted sm:text-sm">{formattedTime}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Details & Information Grid */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-3 lg:grid-rows-[auto_1fr]">
+            {/* Event Registration & RSVP Card: first below the hero on smaller screens. */}
+            <Card padding="sm" data-testid="event-rsvp-card" className="min-w-0 space-y-3.5 border-terracotta-200/60 sm:p-5 lg:col-start-3 lg:row-start-1">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border-warm pb-3">
+                <div className="min-w-0">
+                  <h2 className="font-serif text-lg font-bold text-ink">Registration</h2>
+                  <p className="mt-0.5 break-words text-xs font-medium text-ink-muted" data-testid="event-registration-summary">{registrationSummary}</p>
+                </div>
+                <RsvpStatusBadge resolution={eventResolution} rsvp={rsvp} />
+              </div>
+
+              <CapacityIndicator
+                event={event}
+                coordinator={coordinator}
+                metrics={capacityMetrics}
+              />
+
+              <EventRsvpButton
+                eventId={eventId}
+                event={event}
+                availability={availability}
+                coordinator={coordinator}
+                deliveryLedger={deliveryLedger}
+                isLedgerLoading={isDelivering}
+                metrics={capacityMetrics}
+                isOnWaitlist={waitlist.isOnWaitlist}
+                isOffered={waitlist.isOffered}
+                queuePosition={waitlist.queuePosition}
+                onOpenWaitlist={() => setIsWaitlistOpen(true)}
+                onClaimOffer={() => waitlist.claim()}
+              />
+
+              <div className="border-t border-border-warm/60 pt-3">
+                <EventAttendeePreview
+                  eventId={eventId}
+                  enabled={availability === "available"}
+                  canManage={Boolean(isLeader && hasCampusParity && event.status === EVENT_STATUSES.PUBLISHED)}
+                />
+              </div>
+            </Card>
+
             {/* Main Content Column (Description & Overview) */}
-            <div className="space-y-6 lg:col-span-2">
-              <Card data-testid="event-description-card" className="space-y-4">
+            <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+              <Card padding="sm" data-testid="event-description-card" className="space-y-3 sm:p-6">
                 <h2 className="font-serif text-lg font-bold text-ink border-b border-border-warm/60 pb-3">
                   About this Event
                 </h2>
                 <div
                   data-testid="event-detail-description"
-                  className="prose prose-stone max-w-none text-sm sm:text-base leading-relaxed text-ink-muted whitespace-pre-line"
+                  className="prose prose-stone max-w-none break-words text-sm sm:text-base leading-relaxed text-ink-muted whitespace-pre-line"
                 >
                   {event.description || "No full description provided for this event."}
                 </div>
@@ -511,19 +575,20 @@ export default function EventDetail() {
               {event.communityId && (
                 <Card
                   data-testid="event-sponsoring-community-card"
-                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5"
+                  padding="sm"
+                  className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sm:p-5"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-terracotta-200/60 bg-terracotta-50 text-terracotta-600">
                       <Building2 className="h-5 w-5" aria-hidden="true" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-xs font-medium text-ink-muted uppercase tracking-wider">
                         Sponsoring Community
                       </p>
                       <p
                         data-testid="event-detail-community-name"
-                        className="font-serif text-base font-bold text-ink"
+                        className="break-words font-serif text-base font-bold text-ink"
                       >
                         {event.organizerName || "Campus Community"}
                       </p>
@@ -532,7 +597,7 @@ export default function EventDetail() {
                   <Link
                     to={`/communities/${event.communityId}`}
                     data-testid="event-community-link"
-                    className="inline-flex items-center justify-center rounded-xl border border-border-warm bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:border-stone-400 hover:text-terracotta-700 hover:bg-stone-50"
+                    className="inline-flex shrink-0 items-center justify-center rounded-xl border border-border-warm bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:border-stone-400 hover:text-terracotta-700 hover:bg-stone-50"
                   >
                     View Community
                   </Link>
@@ -540,172 +605,100 @@ export default function EventDetail() {
               )}
             </div>
 
-            {/* Sidebar Column (Time, Venue, Details) */}
-            <div className="space-y-6 lg:col-span-1">
-              {/* Event Registration & RSVP Card */}
-              <Card data-testid="event-rsvp-card" className="space-y-4">
-                <div className="flex items-center justify-between border-b border-border-warm/60 pb-3">
-                  <h2 className="font-serif text-base font-bold text-ink">
-                    Registration
-                  </h2>
-                  <RsvpStatusBadge resolution={eventResolution} rsvp={rsvp} />
-                </div>
+            <Card padding="sm" data-testid="event-meta-card" className="min-w-0 space-y-3 sm:p-5 lg:col-start-3 lg:row-start-2">
+              <h2 className="font-serif text-lg font-bold text-ink border-b border-border-warm pb-3">
+                Event Details
+              </h2>
 
-                <CapacityIndicator
-                  event={event}
-                  coordinator={coordinator}
-                  metrics={capacityMetrics}
-                />
-
-                <EventRsvpButton
-                  eventId={eventId}
-                  event={event}
-                  availability={availability}
-                  coordinator={coordinator}
-                  deliveryLedger={deliveryLedger}
-                  isLedgerLoading={isDelivering}
-                  metrics={capacityMetrics}
-                  isOnWaitlist={waitlist.isOnWaitlist}
-                  isOffered={waitlist.isOffered}
-                  queuePosition={waitlist.queuePosition}
-                  onOpenWaitlist={() => setIsWaitlistOpen(true)}
-                  onClaimOffer={() => waitlist.claim()}
-                />
-
-                <div className="border-t border-border-warm/60 pt-3">
-                  <EventAttendeePreview
-                    eventId={eventId}
-                    enabled={availability === "available"}
-                    canManage={Boolean(isLeader && hasCampusParity && event.status === EVENT_STATUSES.PUBLISHED)}
+              {/* Venue / Location */}
+              <div>
+                <div className="flex items-start gap-3">
+                  <MapPin
+                    className="h-5 w-5 text-terracotta-600 shrink-0 mt-0.5"
+                    aria-hidden="true"
                   />
-                </div>
-              </Card>
-
-              <Card data-testid="event-meta-card" className="space-y-5">
-                <h2 className="font-serif text-base font-bold text-ink border-b border-border-warm/60 pb-2">
-                  Event Details
-                </h2>
-
-                {/* Date & Time */}
-                <div className="space-y-3">
-                  <div className="flex items-start gap-3">
-                    <Calendar
-                      className="h-5 w-5 text-terracotta-600 shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <p className="text-xs font-medium text-ink-muted">Date</p>
-                      <p
-                        data-testid="event-detail-date"
-                        className="text-sm font-semibold text-ink"
-                      >
-                        {formattedDate}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <Clock
-                      className="h-5 w-5 text-terracotta-600 shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <p className="text-xs font-medium text-ink-muted">Time</p>
-                      <p
-                        data-testid="event-detail-time"
-                        className="text-sm font-semibold text-ink"
-                      >
-                        {formattedTime}
-                      </p>
-                    </div>
+                  <div>
+                    <p className="text-xs font-medium text-ink-muted">Location</p>
+                    <p
+                      data-testid="event-detail-location"
+                      className="break-words text-sm font-semibold text-ink"
+                    >
+                      {event.location || "Location to be announced"}
+                    </p>
                   </div>
                 </div>
+              </div>
 
-                {/* Venue / Location */}
+              {/* Visibility */}
+              <div className="border-t border-border-warm/60 pt-3">
+                <div className="flex items-start gap-3">
+                  {isCommunityOnly ? (
+                    <Lock
+                      className="h-5 w-5 text-amber-600 shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Globe
+                      className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div>
+                    <p className="text-xs font-medium text-ink-muted">Visibility</p>
+                    <p
+                      data-testid="event-detail-visibility"
+                      className="text-sm font-semibold text-ink"
+                    >
+                      {isCommunityOnly ? "Community Only" : "Campus Public"}
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-muted">
+                      {isCommunityOnly
+                        ? "Accessible to active members of this community."
+                        : "Open to all students from this campus."}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Organizer */}
+              {event.organizerName && (
                 <div className="border-t border-border-warm/60 pt-3">
                   <div className="flex items-start gap-3">
-                    <MapPin
-                      className="h-5 w-5 text-terracotta-600 shrink-0 mt-0.5"
+                    <Users
+                      className="h-5 w-5 text-stone-500 shrink-0 mt-0.5"
                       aria-hidden="true"
                     />
                     <div>
-                      <p className="text-xs font-medium text-ink-muted">Location</p>
+                      <p className="text-xs font-medium text-ink-muted">Host</p>
                       <p
-                        data-testid="event-detail-location"
-                        className="text-sm font-semibold text-ink"
+                        data-testid="event-detail-host"
+                        className="break-words text-sm font-semibold text-ink"
                       >
-                        {event.location || "Location to be announced"}
+                        {event.organizerName}
                       </p>
                     </div>
                   </div>
                 </div>
-
-                {/* Visibility */}
-                <div className="border-t border-border-warm/60 pt-3">
-                  <div className="flex items-start gap-3">
-                    {isCommunityOnly ? (
-                      <Lock
-                        className="h-5 w-5 text-amber-600 shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Globe
-                        className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <div>
-                      <p className="text-xs font-medium text-ink-muted">Visibility</p>
-                      <p
-                        data-testid="event-detail-visibility"
-                        className="text-sm font-semibold text-ink"
-                      >
-                        {isCommunityOnly ? "Community Only" : "Campus Public"}
-                      </p>
-                      <p className="mt-0.5 text-xs text-ink-muted">
-                        {isCommunityOnly
-                          ? "Accessible to active members of this community."
-                          : "Open to all students from this campus."}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Organizer */}
-                {event.organizerName && (
-                  <div className="border-t border-border-warm/60 pt-3">
-                    <div className="flex items-start gap-3">
-                      <Users
-                        className="h-5 w-5 text-stone-500 shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <p className="text-xs font-medium text-ink-muted">Host</p>
-                        <p
-                          data-testid="event-detail-host"
-                          className="text-sm font-semibold text-ink"
-                        >
-                          {event.organizerName}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </Card>
-            </div>
+              )}
+            </Card>
           </div>
         </div>
       </PageContainer>
       {/* Sticky Bottom Action Bar (Mobile Viewport < 1024px) */}
       <div
         data-testid="event-rsvp-mobile-bar"
-        className="fixed bottom-0 inset-x-0 z-30 border-t border-border-warm bg-surface/95 backdrop-blur-md p-4 shadow-lg lg:hidden"
+        className="fixed bottom-0 inset-x-0 z-30 border-t border-border-warm bg-surface/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_-20px_rgba(24,22,20,0.3)] backdrop-blur-md lg:hidden"
       >
-        <div className="mx-auto flex max-w-lg items-center justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <RsvpStatusBadge resolution={eventResolution} rsvp={rsvp} />
+        <div className="mx-auto grid max-w-lg grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-center gap-2.5">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Registration</p>
+            {rsvp ? (
+              <RsvpStatusBadge resolution={eventResolution} rsvp={rsvp} className="mt-1" />
+            ) : (
+              <p className="mt-0.5 break-words text-xs font-semibold leading-tight text-ink">{registrationSummary}</p>
+            )}
           </div>
-          <div className="shrink-0 w-44">
+          <div className="min-w-0">
             <EventRsvpButton
               eventId={eventId}
               event={event}

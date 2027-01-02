@@ -35,8 +35,14 @@ test.describe("Milestone 17 — Unit 17.1 Smoke Suite", () => {
     ).toBeVisible();
 
     // 4. Verify authenticated navigation bar links exist
-    await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Discover", exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Messages", exact: true })).toBeVisible();
+    const navigation = page.getByRole("navigation", { name: "Main Navigation" });
+    await expect(navigation.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
+    await expect(navigation.getByRole("link", { name: "Discover", exact: true })).toBeVisible();
+    // The accessible name also contains the live unread badge when present.
+    const messagesLink = navigation.getByRole("link", { name: /^Messages\b/ });
+    await expect(messagesLink).toBeVisible();
+    await expect(messagesLink).toHaveAttribute("href", "/messages");
+    // The dashboard also has a distinct shortcut to the same route.
+    await expect(page.getByRole("region", { name: "Your campus activity" }).getByRole("link", { name: "Messages", exact: true })).toHaveAttribute("href", "/messages");
   });
 });

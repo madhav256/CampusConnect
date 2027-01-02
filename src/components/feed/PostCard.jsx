@@ -1,5 +1,6 @@
 import { useState, memo } from "react";
-import { Heart, MessageSquare } from "lucide-react";
+import { Heart, MessageSquare, Users, Globe2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import Card from "../ui/Card";
 import Avatar from "../ui/Avatar";
@@ -13,6 +14,8 @@ function formatTimestamp(timestamp) {
   // Handle Firestore Timestamp
   const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
 
+  if (!Number.isFinite(date.getTime())) return "Date unavailable";
+
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
@@ -22,7 +25,7 @@ function formatTimestamp(timestamp) {
   }).format(date);
 }
 
-function PostCard({ post, currentUserId, onDelete, updatePost, canModerate = false }) {
+function PostCard({ post, currentUserId, onDelete, updatePost, canModerate = false, showContext = false }) {
   const [showComments, setShowComments] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -50,13 +53,19 @@ function PostCard({ post, currentUserId, onDelete, updatePost, canModerate = fal
   };
 
   return (
-    <Card className="mb-4">
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-3">
-          <Avatar name={post.authorName} photoURL={post.authorAvatar} size="md" />
-          <div>
-            <h3 className="font-semibold text-ink">{post.authorName}</h3>
-            <p className="text-xs text-ink-muted">
+    <Card padding={showContext ? "sm" : "md"} className="mb-4 min-w-0" data-testid="post-card">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <Avatar name={post.authorName} photoURL={post.authorAvatar} size="md" className="shrink-0" />
+          <div className="min-w-0 flex-1">
+            <h3 className="break-words font-semibold leading-snug text-ink">
+              {showContext && post.authorId ? (
+                <Link to={`/users/${post.authorId}`} className="rounded-sm transition hover:text-terracotta-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500">
+                  {post.authorName}
+                </Link>
+              ) : post.authorName}
+            </h3>
+            <p className="mt-0.5 text-xs text-ink-muted">
               {formatTimestamp(post.createdAt)}
             </p>
           </div>
@@ -101,17 +110,31 @@ function PostCard({ post, currentUserId, onDelete, updatePost, canModerate = fal
         )}
       </div>
 
-      <div className="mt-4 whitespace-pre-wrap text-ink leading-relaxed">
+      {showContext && (
+        <div className="mt-3">
+          {post.communityId ? (
+            <Link to={`/communities/${post.communityId}`} className="inline-flex items-center gap-1.5 rounded-md border border-terracotta-200/70 bg-terracotta-50/80 px-2 py-1 text-xs font-medium text-terracotta-800 transition hover:bg-terracotta-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500">
+              <Users className="h-3.5 w-3.5" aria-hidden="true" /> Community post
+            </Link>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-border-warm bg-paper px-2 py-1 text-xs font-medium text-ink-muted">
+              <Globe2 className="h-3.5 w-3.5" aria-hidden="true" /> Campus update
+            </span>
+          )}
+        </div>
+      )}
+      <div className="mt-3 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink leading-relaxed">
         {post.content}
       </div>
 
-      <div className="mt-4 flex items-center gap-6 border-t border-border-warm/70 pt-4">
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border-warm/70 pt-2">
         <button
           type="button"
           onClick={handleLikeClick}
           disabled={isPending || !currentUserId}
           aria-label={isLiked ? "Unlike post" : "Like post"}
-          className={`group flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 ${
+          aria-pressed={isLiked}
+          className={`group flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 ${
             isLiked
               ? "text-terracotta-600 hover:text-terracotta-700"
               : "text-stone-500 hover:bg-stone-50 hover:text-stone-700"
@@ -132,7 +155,7 @@ function PostCard({ post, currentUserId, onDelete, updatePost, canModerate = fal
             />
           </motion.span>
           <span>{post.likesCount || 0}</span>
-          <span className="sr-only sm:not-sr-only">
+          <span>
             {post.likesCount === 1 ? "Like" : "Likes"}
           </span>
         </button>
@@ -140,7 +163,8 @@ function PostCard({ post, currentUserId, onDelete, updatePost, canModerate = fal
         <button
           type="button"
           onClick={() => setShowComments(!showComments)}
-          className="group flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-stone-500 transition hover:bg-stone-50 hover:text-terracotta-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
+          aria-expanded={showComments}
+          className="group flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-500 transition hover:bg-stone-50 hover:text-terracotta-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500"
         >
           <MessageSquare className="h-4 w-4 text-stone-400 group-hover:text-terracotta-600 transition-colors" aria-hidden="true" />
           <span>

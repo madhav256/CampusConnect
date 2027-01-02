@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 function getInitials(name = "") {
   return name
     .split(" ")
@@ -16,15 +18,19 @@ const sizes = {
 };
 
 export default function Avatar({ name, photoURL, size = "lg", bordered = true, className = "" }) {
+  const [failedPhoto, setFailedPhoto] = useState(null);
   const sizeClass = sizes[size] || sizes.lg;
   const borderClass = bordered ? "ring-2 ring-surface shadow-xs" : "";
 
-  if (photoURL) {
+  if (photoURL && failedPhoto !== photoURL) {
     return (
       <img
         src={photoURL}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedPhoto(photoURL)}
         alt={`${name || "User"} avatar`}
-        className={`${sizeClass} rounded-full object-cover ${borderClass} ${className}`}
+        className={`${sizeClass} shrink-0 rounded-full object-cover ${borderClass} ${className}`}
       />
     );
   }

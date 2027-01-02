@@ -79,7 +79,7 @@ export default function CapacityIndicator({
     return (
       <div
         data-testid="capacity-indicator"
-        className={`inline-flex items-center gap-1.5 text-slate-500 font-medium ${sizeStyles.text} ${className}`}
+        className={`inline-flex items-center gap-1.5 text-ink-muted font-medium ${sizeStyles.text} ${className}`}
       >
         <Users className={sizeStyles.icon} aria-hidden="true" />
         <span data-testid="capacity-uncapped-text">Open Event (Uncapped)</span>
@@ -111,9 +111,9 @@ export default function CapacityIndicator({
       className={`flex flex-col gap-1.5 ${className}`}
       aria-label={`Capacity: ${allocatedSeats} of ${capacity} seats allocated`}
     >
-      <div className={`flex items-center justify-between gap-2 font-medium ${sizeStyles.text}`}>
-        <div className="flex items-center gap-1.5 text-slate-700">
-          <Users className={`${sizeStyles.icon} text-slate-500`} aria-hidden="true" />
+      <div className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 font-medium ${sizeStyles.text}`}>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-ink">
+          <Users className={`${sizeStyles.icon} text-ink-muted`} aria-hidden="true" />
           <span data-testid="capacity-count-text">
             {allocatedSeats} / {capacity} seats filled
           </span>
@@ -158,7 +158,7 @@ export default function CapacityIndicator({
       {showProgress && (
         <div
           data-testid="capacity-progress-track"
-          className={`w-full bg-slate-100 rounded-full overflow-hidden ${sizeStyles.bar}`}
+          className={`w-full bg-paper-warm rounded-full overflow-hidden ${sizeStyles.bar}`}
           role="progressbar"
           aria-valuenow={allocatedSeats}
           aria-valuemin={0}

@@ -60,18 +60,18 @@ export default function ConversationItem({
   return (
     <Link
       to={`/messages/${conversation.id}`}
-      className={`group flex items-center gap-3 border-b border-border-warm/60 px-4 py-3.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 ${
+      className={`group flex min-w-0 items-center gap-3 rounded-xl border border-transparent border-l-4 px-2.5 py-3 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 sm:px-3 ${
         isActive
-          ? "border-l-4 border-l-terracotta-600 bg-terracotta-50/60 font-medium"
-          : "hover:bg-stone-50/80"
+          ? "border-l-terracotta-600 border-terracotta-100 bg-terracotta-50/80 font-medium"
+          : "hover:border-border-warm hover:bg-paper"
       }`}
       aria-current={isActive ? "page" : undefined}
     >
       <div className="relative shrink-0">
         <Avatar name={displayName} photoURL={photoURL} size="md" />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3 sm:hidden">
-            <span className="relative inline-flex h-3 w-3 rounded-full bg-terracotta-600"></span>
+          <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+            <span className="relative inline-flex h-3 w-3 rounded-full bg-terracotta-600 ring-2 ring-surface"></span>
           </span>
         )}
       </div>
@@ -86,15 +86,15 @@ export default function ConversationItem({
             {displayName}
           </p>
           {timeFormatted && (
-            <span className="shrink-0 text-[11px] text-ink-muted">
+            <span className="shrink-0 text-[11px] tabular-nums text-ink-muted">
               {timeFormatted}
             </span>
           )}
         </div>
 
-        <div className="mt-0.5 flex items-center justify-between gap-2">
+        <div className="mt-1 flex items-center justify-between gap-2">
           <p
-            className={`truncate text-xs ${
+            className={`truncate text-xs leading-relaxed ${
               unreadCount > 0
                 ? "font-semibold text-ink"
                 : "text-ink-muted"

@@ -674,6 +674,10 @@ test.describe("Milestone 23.4 — Event Notifications & Delivery Orchestration E
 
       await waitlistOffersToggle.click();
       await expect(waitlistOffersToggle).toHaveAttribute("aria-checked", "false");
+      // Firestore can deliver a local snapshot before the write is acknowledged.
+      // Reload only after the app reports the actual save has completed.
+      await expect(page.getByText("Notification preferences updated.", { exact: true })).toBeVisible();
+      await expect(waitlistOffersToggle).toBeEnabled();
 
       await page.reload();
       await expect(page.locator("#toggle-notif-waitlist-offers")).toHaveAttribute(
@@ -694,6 +698,8 @@ test.describe("Milestone 23.4 — Event Notifications & Delivery Orchestration E
         "aria-checked",
         "true"
       );
+      await expect(page.getByText("Notification preferences updated.", { exact: true })).toBeVisible();
+      await expect(page.locator("#toggle-notif-waitlist-offers")).toBeEnabled();
 
       await page.goto("/notifications");
       await expect(page.getByText(`“${eventTitle}”`)).toBeVisible();

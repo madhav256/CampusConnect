@@ -1,12 +1,17 @@
 // Fictional, local-only portfolio personas. No real accounts or contact information.
-import { CAMPUS_LIST } from "../data/campuses.js";
+import { CAMPUS_LIST } from "./campuses.js";
 import { COMMUNITY_LIST } from "../data/communities.js";
 import { buildEventFixtures } from "../data/events.js";
+import { createInitialEventCapacity } from "../data/eventCapacities.js";
+import { PORTFOLIO_WAITLIST_EVENT_ID, PORTFOLIO_WAITLIST_ATTENDEE_ID } from "./waitlistScenario.js";
 
 export const PORTFOLIO_USER = {
   uid: "e2e-student-a", email: "alex@demo.example", displayName: "Alex Chen",
   photoURL: null, emailVerified: true,
 };
+
+// Replace institutional display copy only; tenant IDs, slugs and fixture keys stay intact.
+const fictionalLabel = text => text.replace(/\bApex\b/g, "North Campus").replaceAll("St. Jude", "South Campus");
 
 export function buildPortfolioFixtures(now = Date.now()) {
   const data = new Map();
@@ -23,7 +28,7 @@ export function buildPortfolioFixtures(now = Date.now()) {
     ["e2e-student-st-jude", "Rohan Varma", "Computer Science", "Junior", ["Python", "Django"], "Exploring community technology."],
   ];
   for (const campus of CAMPUS_LIST) put("campuses/" + campus.id, {
-    ...campus, domain: campus.id + ".example", createdAt: time(10080), updatedAt: time(10080),
+    ...campus, createdAt: time(10080), updatedAt: time(10080),
   });
   for (const [uid, displayName, department, year, skills, bio] of peers) {
     const scope = uid === "e2e-student-st-jude" ? "st-jude-university" : campusId;
@@ -35,7 +40,10 @@ export function buildPortfolioFixtures(now = Date.now()) {
       campusId: scope, isDiscoverable: true, createdAt: time(10080), updatedAt: time(120),
       notificationPreferences: { connectionRequests: true, connectionAccepted: true, eventRsvps: true, eventCancellations: true, eventWaitlistOffers: true } });
   }
-  for (const community of COMMUNITY_LIST) put("communities/" + community.id, { ...community, createdAt: time(10080), updatedAt: time(240) });
+  for (const community of COMMUNITY_LIST) put("communities/" + community.id, {
+    ...community, name: fictionalLabel(community.name), description: fictionalLabel(community.description),
+    createdAt: time(10080), updatedAt: time(240),
+  });
   for (const [communityId, uid, role] of [
     ["apex-ai-club", PORTFOLIO_USER.uid, "admin"], ["apex-ai-club", "e2e-student-b", "member"],
     ["apex-ai-club", "e2e-student-c", "member"], ["apex-ai-club", "demo-rhea", "moderator"],
@@ -64,12 +72,31 @@ export function buildPortfolioFixtures(now = Date.now()) {
   put("posts/demo-post-1/comments/demo-comment-1", { authorId: "demo-sam", authorName: "Sam Rivera", authorAvatar: null,
     content: "Count me in! I'll bring my sustainable studio concept.", createdAt: time(12), updatedAt: time(12) });
   for (const event of buildEventFixtures(new Date(now))) {
-    // First portfolio slice uses uncapped events; server-driven waitlists retain their real emulator path.
+    // The standard fixtures are uncapped; a separate scripted demo below supplies one capped scenario.
     const rest = { ...event };
     delete rest.capacity;
     delete rest.confirmedCount;
-    put("events/" + event.id, { ...rest, title: rest.title.replace("2026", String(new Date(now).getFullYear())), startAt: new Date(event.startAt), endAt: new Date(event.endAt),
+    put("events/" + event.id, { ...rest, title: fictionalLabel(rest.title).replace("2026", String(new Date(now).getFullYear())),
+      description: fictionalLabel(rest.description), location: fictionalLabel(rest.location),
+      organizerName: data.get("communities/" + event.communityId).name, startAt: new Date(event.startAt), endAt: new Date(event.endAt),
       createdAt: new Date(event.createdAt), updatedAt: new Date(event.updatedAt) });
+  }
+  const eventId = PORTFOLIO_WAITLIST_EVENT_ID;
+  const workshopStart = new Date(now);
+  workshopStart.setDate(workshopStart.getDate() + 3);
+  workshopStart.setHours(14, 0, 0, 0);
+  put("events/" + eventId, {
+    id: eventId, campusId, communityId: "apex-design-collective", title: "AI Product Design Studio",
+    slug: eventId, description: "A fictional hands-on studio with two workstations. Join the waitlist and simulate another student releasing their seat to explore the reservation journey.",
+    category: "workshop", location: "Creative Arts Wing, Studio 4A",
+    startAt: workshopStart, endAt: new Date(workshopStart.getTime() + 7200000),
+    imageURL: null, createdBy: PORTFOLIO_WAITLIST_ATTENDEE_ID, organizerName: data.get("communities/apex-design-collective").name,
+    status: "published", visibility: "campus_public", capacity: 2, createdAt: time(10080), updatedAt: time(120),
+  });
+  put("eventCapacities/" + eventId, createInitialEventCapacity({ eventId, campusId, confirmedCount: 2, timestamp: time(120) }));
+  for (const uid of [PORTFOLIO_WAITLIST_ATTENDEE_ID, "e2e-student-c"]) {
+    const id = eventId + "_" + uid;
+    put("eventRsvps/" + id, { id, eventId, userId: uid, campusId, createdAt: time(120) });
   }
   const pendingPair = [PORTFOLIO_USER.uid, "demo-rhea"].sort();
   put("connections/" + pendingPair.join("_"), { users: pendingPair, senderId: "demo-rhea", receiverId: PORTFOLIO_USER.uid,

@@ -117,8 +117,11 @@ describe("Milestone 24 — Unit 24.2: useEventWaitlist Hook", () => {
 
     expect(mocks.subscribeToWaitlistSlot).toHaveBeenCalledWith("evt-100", 3, expect.any(Function), expect.any(Function));
 
-    // Emit slot in OFFERED state with 2 hours remaining
-    const expiresAt = Date.now() + 7200000;
+    // A slot may be offered long after the page first subscribed. The countdown
+    // must use the current snapshot time, not the original render time.
+    const observedAt = Date.now() + 60000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(observedAt);
+    const expiresAt = observedAt + 7200000;
     act(() => {
       emitSlot({
         id: "slot_evt-100_3",
@@ -129,7 +132,8 @@ describe("Milestone 24 — Unit 24.2: useEventWaitlist Hook", () => {
     });
 
     expect(result.current.isOffered).toBe(true);
-    expect(result.current.timeRemainingMs).toBeGreaterThan(0);
+    expect(result.current.timeRemainingMs).toBe(7200000);
+    clock.mockRestore();
   });
 
   it("executes join action via serviceJoinWaitlist", async () => {

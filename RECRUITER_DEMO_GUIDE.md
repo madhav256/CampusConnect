@@ -4,9 +4,17 @@ CampusConnect is a portfolio showcase with fictional campuses, student personas,
 
 ## Browser-only portfolio mode
 
-Run `npm ci` and `npm run dev:portfolio`, or build with `npm run build:portfolio` and preview with `npm run preview:portfolio`. The static build is in `dist-portfolio/`, separate from the normal app build. No Firebase project, credentials, emulator, external fonts, or account creation is required. The app opens directly as a fictional student using existing pages and service calls; state is held only in the current page and resets on reload. Real sign-up and login routes redirect to the demo dashboard. Do not enter real personal information.
+Run `npm ci` and `npm run dev:portfolio`, or build with `npm run build:portfolio` and preview with `npm run preview:portfolio`. The static build is in `dist-portfolio/`, separate from the normal app build. No Firebase project, credentials, emulator, external fonts, or account creation is required. The app opens directly as a fictional student at North Campus (South Campus is the second fictional tenant), using existing pages and service calls; state is held only in the current page and resets on reload. Real sign-up and login routes redirect to the demo dashboard. Do not enter real personal information.
 
-The browser-only adapter illustrates the social feed, directory, connections, messages, communities, and ordinary event RSVP workflows. It does not implement Firestore Rules, distributed concurrency, Cloud Tasks or server callables. Use the emulator path below for the complete engineering and capped-event/automated waitlist demonstration. Any existing hosted demo is separate; its current version has not been verified.
+The browser-only adapter illustrates the social feed, directory, connections, messages, communities, ordinary event RSVP workflows, and one interactive capped-event scenario. Open **AI Product Design Studio** in Events, join the waitlist, select **Simulate a seat opening**, and claim the timed offer. The simulation locally removes one fictional attendee and updates the queue, notification and RSVP UI; it does not execute the actual Cloud Functions or implement Firestore Rules, distributed concurrency, expiry workers or Cloud Tasks. Use the emulator path below for the complete engineering and automated waitlist demonstration. Any existing hosted demo is separate; its current version has not been verified.
+
+## Static portfolio publishing checklist
+
+The browser-only build is suitable for a static project site (such as GitHub Pages), independent of any historical host. Do not publish the normal Firebase-connected `dist/` build for this showcase.
+
+- From the reviewed revision, run `npm ci` and `npm run test:portfolio`. The browser suite tests both root hosting and a simulated `/CampusConnect/` mount, including direct event links, stylesheet and favicon loading, the capped-event scenario, reload reset and external-request isolation at desktop and mobile widths.
+- Verify the intended hosting destination and existing configuration before an approved release; publish only `dist-portfolio/`, without adding Firebase credentials or deployment steps.
+- After publication, open the actual public URL in a clean desktop and mobile browser. Verify the fictional account, assets, direct event link and reset, and confirm no Firebase or other third-party network calls occur. Only then make the verified URL the primary evaluator entry in the README.
 
 ## Full Firebase emulator engineering demo
 
@@ -150,7 +158,7 @@ Current limitations include:
 | --- | --- | --- |
 | Demo login fails locally | Demo environment variables are absent or do not match seeded Auth account. | Check `.env.local` for `VITE_DEMO_USER_EMAIL` and `VITE_DEMO_USER_PASSWORD`. |
 | Feed, events, or directory empty | The local Firebase emulator is not seeded or points at an unseeded project. | Use the clean local emulator workflow above and `node scripts/seedE2E.mjs`. |
-| Waitlist actions fail | Cloud Functions emulator is not running or emulators were not started with `--only firestore,auth,functions`. | Start emulators with `npm run emulators:full` or run E2E suites via `npm run test:e2e`. The browser-only demo does not emulate server-driven waitlists. |
+| Waitlist actions fail | Cloud Functions emulator is not running or emulators were not started with `--only firestore,auth,functions`. | Start emulators with `npm run emulators:full` or run E2E suites via `npm run test:e2e`. The browser-only demo supports only the labeled fictional seat-release scenario, not the actual server-driven waitlist. |
 | Development audit panel is not visible | The application is running in a production build (`npm run preview`). | The panel is intentionally development-only (`npm run dev`); inspect the regular settings UI instead. |
 
 The seeder uses explicit demo ID whitelists, merge-only writes, and no bulk deletion routines. Never commit service-account credentials.

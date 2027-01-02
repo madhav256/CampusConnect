@@ -50,6 +50,7 @@ import EventCancelModal from "../components/events/EventCancelModal.jsx";
 import EventRepublishModal from "../components/events/EventRepublishModal.jsx";
 import EventDeleteModal from "../components/events/EventDeleteModal.jsx";
 import { EVENT_STATUSES, EVENT_VISIBILITIES } from "../constants.js";
+import PortfolioWaitlistScenario from "../portfolio/PortfolioWaitlistScenario.jsx";
 
 /**
  * Formats a Date object or Timestamp into a human-readable date string.
@@ -389,6 +390,10 @@ export default function EventDetail() {
                 </div>
               )}
             </div>
+          )}
+
+          {import.meta.env.MODE === "portfolio" && (
+            <PortfolioWaitlistScenario eventId={eventId} waitlist={waitlist} isGoing={Boolean(rsvp)} capacity={event?.capacity} />
           )}
 
           {/* Seat Claim Banner for Promoted Waitlist Candidates */}

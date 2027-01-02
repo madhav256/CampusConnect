@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath } from 'node:url'
 
 const portfolioSdk = fileURLToPath(new URL('./src/portfolio/localSdk.js', import.meta.url))
+const portfolioCampuses = fileURLToPath(new URL('./src/portfolio/campuses.js', import.meta.url))
 
 export default defineConfig(({ mode }) => {
   const portfolio = mode === 'portfolio'
@@ -22,7 +23,11 @@ export default defineConfig(({ mode }) => {
     ...(portfolio ? {
       base: './',
       envPrefix: [],
-      resolve: { alias: ['app', 'auth', 'firestore', 'functions'].map(name => ({ find: 'firebase/' + name, replacement: portfolioSdk })) },
+      resolve: { alias: [
+        ...['app', 'auth', 'firestore', 'functions'].map(name => ({ find: 'firebase/' + name, replacement: portfolioSdk })),
+        // Static campus labels in cards, profiles and hero components also use the fictional registry.
+        { find: /^(?:\.\.\/)+data\/campuses(?:\.js)?$/, replacement: portfolioCampuses },
+      ] },
       build: { outDir: 'dist-portfolio' },
     } : {}),
   }

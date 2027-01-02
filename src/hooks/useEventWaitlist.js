@@ -119,6 +119,7 @@ export function useEventWaitlist(eventId, explicitUserId = null) {
       sequenceNumber,
       (slotData) => {
         setSlot(slotData);
+        setNow(Date.now());
       },
       (err) => {
         console.warn(`[useEventWaitlist] Error listening to slot ${sequenceNumber} on event ${eventId}:`, err);

@@ -2,20 +2,31 @@
 
 CampusConnect is a university student networking platform built with React, Tailwind CSS, and Firebase. It provides a real-time text feed, student discovery, academic profiles, canonical connection management, 1-to-1 private messaging, student communities, campus events, event RSVPs, event lifecycle management, resumable cancellation delivery, and capped-event capacity coordination with FIFO waitlists.
 
-- **Live Demo (Hosting):** [https://campusconnect-cf191.web.app](https://campusconnect-cf191.web.app)
-- **Demo access:** Open `/` and choose **Explore as Demo Student (Alex Rivera)** when demo credentials are configured.
-- **Operating Mode:** **Option A** (Firebase Spark Plan, Local Firebase Emulator Suite, ₹0 Cloud Spend).
+- **Purpose:** Interactive portfolio showcase using entirely fictional campus and student data.
+- **Operating mode:** Local-first, with an isolated static portfolio build and a separate Firebase emulator engineering build (₹0 Firebase cloud spend).
 
 The interface follows **The Campus Atelier** design system: warm paper and ink tones, terracotta actions, Newsreader editorial headings, Inter body text, and restrained Motion interactions.
 
 ## Recruiter and evaluator quick start
 
-1. Visit the demo deployment or run locally via the Firebase Emulator Suite.
-2. On the login page, locate **Recruiter & Evaluator Access**.
-3. Choose **Explore as Demo Student (Alex Rivera)**.
-4. Explore the authenticated experience as Alex Rivera, an architecture senior.
+### Explore the browser-only portfolio
 
-The seeded demo contains:
+With Node.js 22 installed:
+
+```sh
+npm ci
+npm run dev:portfolio
+```
+
+Open the local URL printed by Vite. You enter directly as fictional student Alex Chen; no account, Firebase credentials, emulator, or backend connection is required. Try the feed, student discovery, communities, messages and event RSVPs. In **AI Product Design Studio**, join the waitlist, simulate a seat opening and claim the timed offer. Use **Reset demo** or reload to restore the fictional data.
+
+For a release-shaped static preview, run `npm run build:portfolio` then `npm run preview:portfolio`. The only portfolio publishing artifact is `dist-portfolio/`. The local simulation illustrates the UI and does not replace Firestore Rules or Cloud Functions. A public URL for this build has not been verified.
+
+### Explore the full-stack Firebase emulator
+
+For actual authentication, authorization, transactions and server-coordinated waitlists, use the disposable emulator accounts and instructions in the [Recruiter Demo Guide](RECRUITER_DEMO_GUIDE.md) and [Local Dev Guide](LOCAL_DEV_GUIDE.md). The seeded emulator login is a normal unprivileged Firebase Auth account, not an authentication bypass.
+
+The seeded emulator demo contains:
 
 - ten text feed posts with comments and likes;
 - Alex's profile plus seven peer profiles across multi-tenant campus boundaries;
@@ -26,7 +37,7 @@ The seeded demo contains:
 - capped-event capacity coordinators with vacancy progress bars and FIFO waitlist queues;
 - in-app notifications for connection requests, connection acceptances, event RSVPs, event cancellations, and waitlist offers.
 
-The demo login is a normal unprivileged Firebase Auth account. The seeding script uses Firebase Admin SDK only during setup.
+The emulator seeding script uses Firebase Admin SDK only during setup. The historical [Firebase Hosting URL](https://campusconnect-cf191.web.app) is separate from this portfolio build; its current version and data are unverified.
 
 ## Implemented features
 
@@ -254,8 +265,3 @@ Automated verification is also continuously validated via GitHub Actions CI acro
 - [RECRUITER_DEMO_GUIDE.md](RECRUITER_DEMO_GUIDE.md) — technical walkthrough and demo precautions.
 - [TASKS.md](TASKS.md) — status-aware roadmap.
 - [LOCAL_DEV_GUIDE.md](LOCAL_DEV_GUIDE.md) — local-first Option A development guide.
-
-
-### Portfolio-only demo (no Firebase access)
-
-Run `npm ci`, then `npm run dev:portfolio`. For a static preview, run `npm run build:portfolio` and `npm run preview:portfolio`. Output is isolated in `dist-portfolio/`. Fictional campus data and interactions live in browser memory, reset on reload, and require no real account or Firebase credentials. This mode reuses the app UI; its local adapter is not a replacement for Firestore Rules or Cloud Functions. The emulator workflow remains the authoritative full-stack engineering demonstration. See [Recruiter Demo Guide](RECRUITER_DEMO_GUIDE.md) for precise scope.

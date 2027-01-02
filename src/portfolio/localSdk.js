@@ -4,6 +4,7 @@
  * It is selected only by the explicit portfolio Vite build; all state is in memory.
  */
 import { buildPortfolioFixtures, PORTFOLIO_USER } from "./fixtures.js";
+import { reducePortfolioWaitlist } from "./waitlistScenario.js";
 
 const clone = (value) => structuredClone(value);
 const metadata = { fromCache: false, hasPendingWrites: false };
@@ -36,7 +37,12 @@ export async function sendPasswordResetEmail() { throw disabled(); }
 export async function deleteUser() { throw disabled(); }
 export async function updateProfile(user, changes) { Object.assign(user, changes); }
 export async function signOut() { throw new Error("Use Reset demo to restart this fictional session."); }
-export const httpsCallable = () => async () => { throw disabled(); };
+export const httpsCallable = (_functions, name) => async (payload) => serial(() => {
+  const result = reducePortfolioWaitlist(records, name, payload, localAuth.currentUser.uid);
+  records = result.records;
+  for (const listener of [...listeners]) listener();
+  return { data: result.data };
+});
 
 export class Timestamp {
   static fromDate(date) { return new Timestamp(date.getTime()); }

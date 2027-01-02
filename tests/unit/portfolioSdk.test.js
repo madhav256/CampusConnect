@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as sdk from "../../src/portfolio/localSdk.js";
+import { CAMPUS_LIST } from "../../src/data/campuses.js";
 import { buildPortfolioFixtures } from "../../src/portfolio/fixtures.js";
 import { resolveFirebaseClientConfig } from "../../src/firebase/clientConfig.js";
 
@@ -13,6 +14,23 @@ describe("isolated portfolio adapter", () => {
     expect([...fixtures].filter(([key]) => key.startsWith("users/") && key.split("/").length === 2).every(([, value]) => value.email.endsWith(".example"))).toBe(true);
     expect(fixtures.get("posts/demo-post-1").createdAt).toEqual(new Date(1000000000000 - 24 * 60000));
     expect(sdk.getAuth().currentUser.email).toBe("alex@demo.example");
+  });
+
+  it("uses the fictional campus registry and consistent community/event labels without changing shared fixture IDs", () => {
+    const fixtures = buildPortfolioFixtures(1000000000000);
+    const campuses = CAMPUS_LIST.map(campus => fixtures.get("campuses/" + campus.id));
+    expect(campuses.map(campus => campus.name)).toEqual(["North Campus", "South Campus"]);
+    expect(campuses.every(campus => campus.domain.endsWith(".example"))).toBe(true);
+    expect(campuses.map(campus => campus.id)).toEqual(CAMPUS_LIST.map(campus => campus.id));
+    expect(fixtures.get("publicProfiles/e2e-student-st-jude").campusId).toBe(CAMPUS_LIST[1].id);
+    for (const [path, record] of fixtures) {
+      if (!/^(campuses|communities|events)\//.test(path)) continue;
+      expect([record.name, record.title, record.description, record.organizerName, record.location?.city, typeof record.location === "string" && record.location].join(" ")).not.toMatch(/Apex|St\. Jude|Bengaluru|Mumbai/);
+      if (path.startsWith("events/")) {
+        expect(record.organizerName).toBe(fixtures.get("communities/" + record.communityId).name);
+      }
+    }
+    expect(CAMPUS_LIST[0].name).toBe("Apex Institute of Technology");
   });
 
   it("rejects real account and callable operations", async () => {

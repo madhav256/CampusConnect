@@ -13,6 +13,7 @@ test("portfolio build is local-only, interactive and resets without real account
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Welcome back, Alex!" })).toBeVisible();
   await expect(page.getByText("Portfolio demo", { exact: true })).toBeVisible();
+  await expect(page.getByText(/happening at North Campus/)).toBeVisible();
   await expect(page.getByText(/portfolio critique this Friday/)).toBeVisible();
   await expect(page.getByText(/robotics team just completed/)).toBeVisible();
 
@@ -29,11 +30,20 @@ test("portfolio build is local-only, interactive and resets without real account
   await page.getByPlaceholder("Name, department, year or skill").fill("robotics");
   await expect(page.getByText("Rhea Kapoor", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Rohan Varma", { exact: true })).toHaveCount(0);
+  await page.goto("/#/users/e2e-student-b");
+  await expect(page.locator("#public-profile-campus-badge")).toHaveText("North");
+  await expect(page.locator("body")).not.toContainText(/Apex|St\. Jude/);
 
   await page.goto("/#/communities");
-  await expect(page.getByText("Apex AI & Robotics Society", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("North Campus AI & Robotics Society", { exact: true }).first()).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/Apex|St\. Jude/);
+  await page.goto("/#/communities/apex-ai-club");
+  await expect(page.getByTestId("community-detail-campus")).toHaveText("North Campus");
+  await expect(page.locator("body")).not.toContainText(/Apex|St\. Jude/);
   await page.goto("/#/events");
   await expect(page.getByText(/UI\/UX Design Sprint/).first()).toBeVisible();
+  await expect(page.getByText(/North Campus Annual AI & Robotics Hackathon/).first()).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/Apex|St\. Jude/);
   await page.goto("/#/events/e2e-event-design-sprint");
   const rsvp = page.getByTestId("event-rsvp-card").getByTestId("event-rsvp-button");
   await expect(rsvp).toHaveText(/RSVP/);
@@ -71,4 +81,37 @@ test("mobile dashboard and discovery stay inside a real 390px viewport", async (
   await page.getByRole("link", { name: "Students: Find classmates" }).click();
   await expect(page.getByText("Jordan Taylor", { exact: true }).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("fictional capped event exercises real waitlist controls and simulated offer", async ({ page }) => {
+  const external = [];
+  await page.route("**/*", async route => {
+    if (new URL(route.request().url()).origin !== "http://localhost:4173") {
+      external.push(route.request().url());
+      await route.abort();
+    } else await route.continue();
+  });
+  await page.goto("/#/events/portfolio-waitlist-workshop");
+  await expect(page.getByRole("heading", { name: "AI Product Design Studio" })).toBeVisible();
+  await expect(page.getByText("North Campus Design & Creative Arts").first()).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/Apex|St\. Jude/);
+  const rsvp = page.getByTestId("event-rsvp-card").getByTestId("event-rsvp-button");
+  await expect(rsvp).toHaveText("Join Waitlist");
+  await rsvp.click();
+  await page.getByTestId("join-waitlist-button").click();
+  await expect(rsvp).toHaveText("On Waitlist (#1)");
+  await page.getByRole("button", { name: "Simulate a seat opening" }).click();
+  const banner = page.getByTestId("seat-claim-banner");
+  await expect(banner).toBeVisible();
+  const countdown = banner.getByTestId("seat-claim-countdown");
+  await expect(countdown).toBeVisible();
+  const [hours, minutes, seconds] = (await countdown.innerText()).split(":").map(Number);
+  expect(hours * 3600 + minutes * 60 + seconds).toBeLessThanOrEqual(86400);
+  await banner.getByRole("button", { name: "Claim Seat" }).click();
+  await expect(rsvp).toHaveText("Cancel RSVP");
+  await expect(banner).toHaveCount(0);
+  await expect(page.getByText(/Seat confirmed!/)).toBeVisible();
+  await page.getByRole("button", { name: "Reset demo", exact: true }).click();
+  await expect(rsvp).toHaveText("Join Waitlist");
+  expect(external).toEqual([]);
 });

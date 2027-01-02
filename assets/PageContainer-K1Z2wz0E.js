@@ -1,0 +1,1 @@
+import{St as e}from"./userService-CnU9l5HW.js";var t=e();function n({children:e,className:n=``,maxWidth:r=`max-w-5xl`,id:i=`main-content`}){return(0,t.jsx)(`main`,{id:i,tabIndex:`-1`,className:`mx-auto ${r} px-4 py-6 sm:px-6 sm:py-8 lg:px-8 outline-none animate-page-entrance ${n}`,children:e})}export{n as t};

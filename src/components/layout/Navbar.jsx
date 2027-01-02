@@ -42,11 +42,11 @@ export default function Navbar() {
     }`;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border-warm bg-paper/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 flex max-h-dvh flex-col border-b border-border-warm bg-paper/90 backdrop-blur-md">
       {import.meta.env.MODE === "portfolio" && (
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-terracotta-50 px-3 py-1.5 text-center text-xs text-terracotta-800">
-          <span><strong>Portfolio demo</strong> · Fictional data · Changes reset on reload</span>
-          <button type="button" className="font-semibold underline underline-offset-2 focus-visible:ring-2" onClick={() => window.location.reload()}>Reset demo</button>
+        <div className="flex shrink-0 items-center justify-between gap-2 bg-terracotta-50 px-4 py-1 text-xs text-terracotta-800 sm:justify-center sm:gap-3 sm:text-center">
+          <span className="min-w-0"><strong>Portfolio demo</strong><span className="hidden sm:inline"> · </span><span className="block sm:inline">Fictional data · Resets on reload</span></span>
+          <button type="button" className="min-h-9 shrink-0 rounded-lg px-2 font-semibold underline underline-offset-2 focus-visible:ring-2" onClick={() => window.location.reload()}>Reset demo</button>
         </div>
       )}
       <a
@@ -60,7 +60,7 @@ export default function Navbar() {
         Skip to main content
       </a>
 
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex w-full max-w-7xl shrink-0 items-center justify-between gap-2 px-4 py-3 sm:px-6">
         {/* Brand Logo & Campus Indicator */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
           <Link
@@ -178,7 +178,7 @@ export default function Navbar() {
 
       {/* Mobile Navigation Drawer / Dropdown */}
       {mobileMenuOpen && (
-        <div className="border-b border-border-warm bg-surface px-4 pt-2 pb-4 shadow-sm xl:hidden animate-slide-down">
+        <div className="min-h-0 overflow-y-auto overscroll-contain border-b border-border-warm bg-surface px-4 pt-2 pb-4 shadow-sm xl:hidden animate-slide-down">
           <div className="mb-3 flex items-center gap-3 border-b border-border-warm/60 pb-3">
             <Avatar
               name={user?.name || user?.displayName}

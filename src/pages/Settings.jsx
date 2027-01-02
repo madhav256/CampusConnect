@@ -401,8 +401,8 @@ export default function Settings() {
                 Manage your active session on this device.
               </p>
 
-              <div className="mt-4 flex items-center justify-between">
-                <div>
+              <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 break-words">
                   <p className="text-sm font-medium text-ink">
                     Signed in as <span className="font-semibold">{settings.email}</span>
                   </p>
@@ -422,8 +422,8 @@ export default function Settings() {
               </div>
             </Card>
 
-            {/* 5. Danger Zone (Deferred Account Deletion) */}
-            <Card className="border-rose-200/60 bg-rose-50/20 p-6">
+            {/* Real account deletion does not apply to the fictional session. */}
+            {import.meta.env.MODE !== "portfolio" && <Card className="border-rose-200/60 bg-rose-50/20 p-6">
               <h2 className="font-serif text-xl font-bold text-rose-950">Danger Zone</h2>
               <p className="mt-0.5 text-xs text-rose-800">
                 Irreversible account actions.
@@ -447,7 +447,7 @@ export default function Settings() {
                   Delete Account (Coming Soon)
                 </button>
               </div>
-            </Card>
+            </Card>}
           </div>
         )}
       </PageContainer>

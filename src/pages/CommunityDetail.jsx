@@ -415,24 +415,24 @@ export default function CommunityDetail() {
               rsvpEventIds={myRsvpEventIds}
             />
           </div>
-
-          {/* Event Composer Modal */}
-          {(isModerator || isAdmin) && (
-            <EventComposerModal
-              isOpen={isComposerOpen}
-              onClose={() => setIsComposerOpen(false)}
-              onSuccess={() => {
-                setIsComposerOpen(false);
-                if (refetchEvents) {
-                  refetchEvents();
-                }
-              }}
-              initialCommunityId={community.id}
-              eligibleCommunities={[community]}
-            />
-          )}
         </div>
       </PageContainer>
+
+      {/* Keep the fixed modal outside the animated page container. */}
+      {(isModerator || isAdmin) && (
+        <EventComposerModal
+          isOpen={isComposerOpen}
+          onClose={() => setIsComposerOpen(false)}
+          onSuccess={() => {
+            setIsComposerOpen(false);
+            if (refetchEvents) {
+              refetchEvents();
+            }
+          }}
+          initialCommunityId={community.id}
+          eligibleCommunities={[community]}
+        />
+      )}
     </div>
   );
 }

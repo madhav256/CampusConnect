@@ -24,11 +24,12 @@ export default function Messages() {
     conversations.find((c) => c.id === conversationId) || null;
 
   return (
-    <div className="flex h-screen flex-col bg-paper text-ink overflow-hidden">
+    <div className="flex h-dvh flex-col bg-paper text-ink overflow-hidden">
       <Navbar />
 
       <main
         id="main-content"
+        tabIndex="-1"
         className="flex-1 mx-auto w-full max-w-6xl p-2 sm:p-4 lg:p-6 overflow-hidden min-h-0"
       >
         <h1 className="sr-only">Messages</h1>

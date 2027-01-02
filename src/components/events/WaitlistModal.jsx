@@ -135,7 +135,7 @@ export default function WaitlistModal({
       aria-labelledby="waitlist-modal-title"
     >
       <div
-        className={`relative w-full max-w-lg rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden ${className}`}
+        className={`relative max-h-[calc(100dvh-2rem)] w-full max-w-lg rounded-2xl bg-white shadow-xl border border-slate-200 overflow-y-auto overscroll-contain ${className}`}
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
@@ -164,7 +164,7 @@ export default function WaitlistModal({
         </div>
 
         {/* Content Body */}
-        <div className="p-6 space-y-5">
+        <div className="p-4 space-y-5 sm:p-6">
           {event?.title && (
             <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
               <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide">

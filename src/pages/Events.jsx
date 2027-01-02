@@ -541,23 +541,23 @@ export default function Events() {
           onRetryResolve={handleRetryResolve}
           retryingResolutions={retryingResolutions}
         />
-
-        {/* Event Creation Modal */}
-        {hasEligibleCommunities && (
-          <EventComposerModal
-            isOpen={isComposerOpen}
-            onClose={() => setIsComposerOpen(false)}
-            onSuccess={(newEventId) => {
-              setIsComposerOpen(false);
-              refetch();
-              if (newEventId) {
-                navigate(`/events/${newEventId}`);
-              }
-            }}
-            eligibleCommunities={eligibleCommunities}
-          />
-        )}
       </PageContainer>
+
+      {/* Keep the fixed modal outside the animated page container. */}
+      {hasEligibleCommunities && (
+        <EventComposerModal
+          isOpen={isComposerOpen}
+          onClose={() => setIsComposerOpen(false)}
+          onSuccess={(newEventId) => {
+            setIsComposerOpen(false);
+            refetch();
+            if (newEventId) {
+              navigate(`/events/${newEventId}`);
+            }
+          }}
+          eligibleCommunities={eligibleCommunities}
+        />
+      )}
     </div>
   );
 }

@@ -104,7 +104,7 @@ export default function Communities() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search communities by name, topic, or category..."
+              placeholder="Search clubs and societies..."
               className="w-full rounded-2xl border border-border-warm bg-surface py-3.5 pl-11 pr-10 text-ink placeholder-stone-400 shadow-xs transition focus:border-terracotta-600 focus:outline-none focus:ring-2 focus:ring-terracotta-500/20"
               aria-label="Search communities"
             />
@@ -120,9 +120,22 @@ export default function Communities() {
             )}
           </div>
 
+          {/* Keep categories discoverable on narrow screens without sideways scrolling. */}
+          <div className="sm:hidden">
+            <label htmlFor="community-category-select" className="mb-1 block text-xs font-semibold text-ink-muted">Category</label>
+            <select
+              id="community-category-select"
+              value={selectedCategory}
+              onChange={(event) => setSelectedCategory(event.target.value)}
+              className="w-full rounded-xl border border-border-warm bg-surface px-3 py-2.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-terracotta-500"
+            >
+              {CATEGORY_FILTERS.map((cat) => <option key={cat.id} value={cat.id}>{cat.label}</option>)}
+            </select>
+          </div>
+
           {/* Category Filter Pills */}
           <div
-            className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5 no-scrollbar"
+            className="hidden items-center gap-2 overflow-x-auto pb-1 pt-0.5 no-scrollbar sm:flex"
             role="tablist"
             aria-label="Filter communities by category"
           >
@@ -151,14 +164,14 @@ export default function Communities() {
 
         {/* Results Info Bar */}
         {!isLoading && !error && communities.length > 0 && (
-          <div className="mb-4 flex items-center justify-between text-xs font-medium text-ink-muted">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-ink-muted">
             <span data-testid="communities-count-label">
               Showing {filteredCommunities.length}{" "}
               {filteredCommunities.length === 1 ? "community" : "communities"}
               <span className="block text-[11px]">Counts reflect the last refresh; — means unavailable.</span>
             </span>
 
-            <button type="button" onClick={counts.refresh} disabled={counts.isLoading} className="text-terracotta-600 hover:underline disabled:opacity-50" data-testid="refresh-community-counts">{counts.isLoading ? "Loading counts…" : "Refresh counts"}</button>
+            <button type="button" onClick={counts.refresh} disabled={counts.isLoading} className="shrink-0 text-terracotta-600 hover:underline disabled:opacity-50" data-testid="refresh-community-counts">{counts.isLoading ? "Loading counts…" : "Refresh counts"}</button>
 
             {hasActiveFilters && (
               <button
@@ -167,7 +180,7 @@ export default function Communities() {
                   setSearchTerm("");
                   setSelectedCategory("all");
                 }}
-                className="text-terracotta-600 hover:text-terracotta-700 hover:underline"
+                className="shrink-0 text-terracotta-600 hover:text-terracotta-700 hover:underline"
               >
                 Clear all filters
               </button>

@@ -43,7 +43,7 @@ export default function CommunityGrid({
     return (
       <div
         data-testid="community-grid-loading"
-        className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3"
       >
         {[1, 2, 3, 4, 5, 6].map((idx) => (
           <div
@@ -90,7 +90,7 @@ export default function CommunityGrid({
   return (
     <div
       data-testid="community-grid"
-      className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+      className={`grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 ${communities.length >= 3 ? "lg:grid-cols-3" : ""}`}
     >
       {communities.map((community) => (
         <CommunityCard

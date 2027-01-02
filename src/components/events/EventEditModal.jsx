@@ -301,7 +301,7 @@ export default function EventEditModal({
       {...props}
     >
       <div
-        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border border-border-warm bg-surface shadow-xl"
+        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-border-warm bg-surface shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -359,7 +359,7 @@ export default function EventEditModal({
         <form
           onSubmit={handleSubmit}
           data-testid="event-edit-form"
-          className="max-h-[72vh] overflow-y-auto p-6 space-y-4"
+          className="min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4 sm:p-6"
         >
           {/* Submission Error Banner */}
           {submitError && (

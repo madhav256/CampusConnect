@@ -7,6 +7,7 @@
  */
 
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { X, Calendar, AlertCircle, Globe, Lock } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useOptionalCampus } from "../../hooks/useCampus.js";
@@ -19,6 +20,7 @@ import {
 import Button from "../ui/Button.jsx";
 import Input from "../ui/Input.jsx";
 import Textarea from "../ui/Textarea.jsx";
+import { PORTFOLIO_WAITLIST_EVENT_ID } from "../../portfolio/waitlistScenario.js";
 
 function generateSlug(text) {
   return (text || "")
@@ -47,6 +49,7 @@ export default function EventComposerModal({
   eligibleCommunities: propEligibleCommunities,
 }) {
   const modalId = "event-composer";
+  const portfolio = import.meta.env.MODE === "portfolio";
   const { user } = useAuth();
   const campusCtx = useOptionalCampus();
   const campusId = campusCtx?.campusId || null;
@@ -155,7 +158,7 @@ export default function EventComposerModal({
       }
     }
 
-    if (capacity !== "" && capacity !== null && capacity !== undefined) {
+    if (!portfolio && capacity !== "" && capacity !== null && capacity !== undefined) {
       const parsedCap = Number(capacity);
       if (!Number.isInteger(parsedCap) || parsedCap < 1 || parsedCap > 10000) {
         errors.capacity = "Capacity must be a whole number between 1 and 10,000.";
@@ -194,7 +197,7 @@ export default function EventComposerModal({
       visibility,
     };
 
-    if (capacity !== "" && capacity !== null && capacity !== undefined) {
+    if (!portfolio && capacity !== "" && capacity !== null && capacity !== undefined) {
       payload.capacity = Number(capacity);
     }
 
@@ -244,11 +247,11 @@ export default function EventComposerModal({
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-stone-900/60 p-4 backdrop-blur-xs transition-opacity"
     >
       <div
-        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border border-border-warm bg-surface shadow-xl"
+        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-border-warm bg-surface shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-border-warm/60 px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-warm/60 px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-terracotta-200/60 bg-terracotta-50 text-terracotta-600">
               <Calendar className="h-4 w-4" aria-hidden="true" />
@@ -282,7 +285,7 @@ export default function EventComposerModal({
         <form
           onSubmit={handleSubmit}
           data-testid="event-composer-form"
-          className="max-h-[75vh] overflow-y-auto p-6 space-y-5"
+          className="min-h-0 overflow-y-auto overscroll-contain space-y-5 p-4 sm:p-6"
         >
           {/* Submission Error Banner */}
           {submitError && (
@@ -541,7 +544,14 @@ export default function EventComposerModal({
 
           {/* Capacity & Banner Image Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input
+            {portfolio ? (
+              <div className="rounded-xl border border-border-warm bg-paper p-3 text-sm text-ink-muted">
+                <p className="font-semibold text-ink">Open registration</p>
+                <p className="mt-1 text-xs">New fictional events have no seat limit. Try the simulated FIFO waitlist in{" "}
+                  <Link className="font-semibold text-terracotta-700 underline" to={`/events/${PORTFOLIO_WAITLIST_EVENT_ID}`} onClick={onClose}>AI Product Design Studio</Link>.
+                </p>
+              </div>
+            ) : <Input
               id={`${modalId}-capacity`}
               type="number"
               min="1"
@@ -559,7 +569,7 @@ export default function EventComposerModal({
               helperText="Max attendees (1–10,000); enables FIFO waitlist when full"
               error={formErrors.capacity}
               disabled={isSubmitting}
-            />
+            />}
 
             <Input
               id={`${modalId}-image`}

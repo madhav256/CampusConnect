@@ -115,7 +115,7 @@ export default function EventCard({
           {event.organizerName && (
             <p
               data-testid="event-card-organizer"
-              className="mt-1 text-xs font-medium text-ink-muted truncate"
+              className="mt-1 break-words text-xs font-medium leading-relaxed text-ink-muted"
             >
               Organized by{" "}
               <span className="text-stone-700 font-semibold">
